@@ -10,6 +10,7 @@ import Room from './pages/Room'
 import Progress from './pages/Progress'
 import Login from './pages/Login'
 import Account from './pages/Account'
+import ResetPassword from './pages/ResetPassword'
 import { RoomInvite, SessionInvite } from './pages/Invite'
 
 export default function App() {
@@ -29,6 +30,7 @@ export default function App() {
                 <Route path="progress" element={<Progress />} />
                 <Route path="login" element={<Login />} />
                 <Route path="account" element={<Account />} />
+                <Route path="reset-password" element={<ResetPassword />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>

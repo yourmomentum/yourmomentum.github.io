@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
-import { supabase } from '../lib/supabase'
+import { supabase, appUrl } from '../lib/supabase'
 import { useUi } from '../lib/ui'
 
 export default function Account() {
@@ -23,6 +23,7 @@ export default function Account() {
         <label htmlFor="dn" className="sub">Display name (what rooms see)</label>
         <input id="dn" className="field" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
         <button className="btno" onClick={save}>Save</button>
+        <button className="btnl" onClick={async () => { await supabase.auth.resetPasswordForEmail(user.email!, { redirectTo: appUrl('reset-password') }); say('Reset link sent to your email.') }}>Change my password</button>
         <button className="btnl plain" onClick={async () => { await signOut(); nav('/') }}>Log out</button>
       </div>
     </main>
