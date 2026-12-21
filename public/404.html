@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Your Momentum</title>
+<script>
+  // GitHub Pages serves this for unknown paths. Send the browser to the app root, remembering the path.
+  var base = '/' + (location.pathname.split('/')[1] || '') + '/';
+  if (location.hostname.endsWith('github.io')) { sessionStorage.setItem('ym.redirect', location.pathname + location.search + location.hash); location.replace(base); }
+  else { sessionStorage.setItem('ym.redirect', location.pathname + location.search + location.hash); location.replace('/'); }
+</script></head><body></body></html>

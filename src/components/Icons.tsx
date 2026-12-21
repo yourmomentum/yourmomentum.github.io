@@ -1,0 +1,13 @@
+type P = { size?: number }
+const s = (size = 20) => ({ width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true })
+export const Flame = ({ size = 15 }: P) => <svg width={size} height={size} viewBox="0 0 24 24" fill="#E2621F" aria-hidden="true"><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3-1-6 1-9z" /></svg>
+export const Medal = ({ size = 15 }: P) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#D9A21B" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="15" r="6" /><path d="M8 3l4 6 4-6" /></svg>
+export const Check = ({ size = 14 }: P) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
+export const Target = ({ size }: P) => <svg {...s(size)}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></svg>
+export const Home = ({ size }: P) => <svg {...s(size)}><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" /></svg>
+export const Users = ({ size }: P) => <svg {...s(size)}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.5 3.4-5 6.5-5s5.7 1.5 6.5 5" /><circle cx="17" cy="9" r="2.5" /><path d="M17 14.5c2.3.2 3.9 1.6 4.5 4.5" /></svg>
+export const Chart = ({ size }: P) => <svg {...s(size)}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
+export const Trash = ({ size = 18 }: P) => <svg {...s(size)}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+export const Plus = ({ size = 18 }: P) => <svg {...s(size)}><path d="M12 5v14M5 12h14" /></svg>
+export const Link = ({ size = 16 }: P) => <svg {...s(size)}><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></svg>
+export const Calendar = ({ size = 16 }: P) => <svg {...s(size)}><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>

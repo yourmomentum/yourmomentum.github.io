@@ -1,0 +1,252 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { supabase } from './supabase'
+import { useAuth } from './auth'
+import { useUi } from './ui'
+import { addDays, parseYmd, startOfWeek, today, ymd } from './dates'
+
+export type Goal = { id: string; area: string; title: string; pct: number; month_focus: string; week_focus: string; steps: string[]; year: number; archived: boolean; created_at: string }
+export type Task = { id: string; goal_id: string | null; label: string; mins: number; pts: number; day: string; done_at: string | null; created_at: string }
+export type Activity = { id: string; kind: string; what: string; pts: number; meta: Record<string, unknown>; created_at: string }
+export type Challenge = { id: string; name: string; description: string; days_target: number; started_on: string; completed_at: string | null; created_at: string }
+export type RoomSession = { id: string; room_slug: string; room_name: string; intent: string; length_min: number; result: 'done' | 'part' | 'not'; created_at: string }
+export type Badge = { key: string; name: string; desc: string; on: boolean }
+
+export const PENDING_KEY = 'ym.pendingRoomSession'
+export type PendingRoom = { room_slug: string; room_name: string; intent: string; length_min: number; result: 'done' | 'part' | 'not' }
+
+type Data = {
+  loading: boolean
+  goals: Goal[]; tasks: Task[]; todayTasks: Task[]; activity: Activity[]; sessions: RoomSession[]
+  challenge: Challenge | null; challengeDays: string[]
+  points: number; streak: number; badges: Badge[]
+  week: { tasks: number; sessions: number; points: number }
+  addTask: (label: string, opts?: { goal_id?: string | null; mins?: number }) => Promise<void>
+  toggleTask: (t: Task) => Promise<void>
+  deleteTask: (t: Task) => Promise<void>
+  saveGoal: (g: Partial<Goal> & { title: string }) => Promise<void>
+  deleteGoal: (id: string) => Promise<void>
+  logWin: () => Promise<void>
+  startChallenge: (days: number) => Promise<void>
+  saveRoomSession: (p: PendingRoom) => Promise<void>
+  reload: () => Promise<void>
+}
+
+const Ctx = createContext<Data>(null as unknown as Data)
+export const useData = () => useContext(Ctx)
+
+const CHALLENGES: Record<number, [string, string]> = {
+  3: ['3-Day Kickstart Challenge', 'Complete one focused micro-task or co-working block for 3 days in a row.'],
+  7: ['7-Day Momentum Sprint', 'Show up for 7 days straight. One small win a day is enough.'],
+  14: ['14-Day Habit Builder', 'Two weeks of tiny daily wins. This is where habits start to stick.'],
+  30: ['30-Day Momentum Month', 'A full month of showing up. Make it your best month yet.'],
+}
+
+function computeStreak(days: Set<string>) {
+  let d = new Date(); if (!days.has(ymd(d))) d = addDays(d, -1)
+  let n = 0; while (days.has(ymd(d))) { n++; d = addDays(d, -1) }
+  return n
+}
+
+export function DataProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth()
+  const { celebrate, say } = useUi()
+  const [loading, setLoading] = useState(true)
+  const [goals, setGoals] = useState<Goal[]>([])
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [activity, setActivity] = useState<Activity[]>([])
+  const [sessions, setSessions] = useState<RoomSession[]>([])
+  const [challenge, setChallenge] = useState<Challenge | null>(null)
+  const [challengeDays, setChallengeDays] = useState<string[]>([])
+  const seenRef = useRef<Set<string> | null>(null)
+
+  const reload = useCallback(async () => {
+    if (!user) return
+    const yearStart = `${new Date().getFullYear() - 1}-12-01`
+    const [g, t, a, s, c] = await Promise.all([
+      supabase.from('goals').select('*').eq('archived', false).order('created_at'),
+      supabase.from('tasks').select('*').gte('day', ymd(addDays(new Date(), -60))).order('created_at'),
+      supabase.from('activity').select('*').gte('created_at', yearStart).order('created_at', { ascending: false }).limit(5000),
+      supabase.from('room_sessions').select('*').gte('created_at', yearStart).order('created_at', { ascending: false }),
+      supabase.from('challenges').select('*').order('created_at', { ascending: false }).limit(1),
+    ])
+    setGoals((g.data as Goal[]) || [])
+    setTasks((t.data as Task[]) || [])
+    setActivity((a.data as Activity[]) || [])
+    setSessions((s.data as RoomSession[]) || [])
+    let ch = (c.data?.[0] as Challenge) || null
+    if (!ch) {
+      const [name, description] = CHALLENGES[3]
+      const ins = await supabase.from('challenges').insert({ name, description, days_target: 3, started_on: today() }).select().single()
+      ch = ins.data as Challenge
+    }
+    setChallenge(ch)
+    if (ch) {
+      const d = await supabase.from('challenge_days').select('day').eq('challenge_id', ch.id).order('day')
+      setChallengeDays((d.data || []).map((x) => x.day as string))
+    }
+    setLoading(false)
+  }, [user])
+
+  const insertRoom = async (p: PendingRoom) => {
+    await supabase.from('room_sessions').insert(p)
+    const pts = p.result === 'done' ? 25 : p.result === 'part' ? 20 : 10
+    await supabase.from('activity').insert({ kind: 'room', what: `Room session: "${p.intent || p.room_name}"`, pts, meta: { result: p.result, room: p.room_slug } })
+  }
+
+  // Flush a guest room session saved before login.
+  useEffect(() => {
+    if (!user) { setLoading(true); seenRef.current = null; return }
+    const raw = localStorage.getItem(PENDING_KEY)
+    const go = async () => {
+      if (raw) {
+        localStorage.removeItem(PENDING_KEY)
+        try { await insertRoom(JSON.parse(raw)); say('Your guest session was saved to your Weekly Receipt.') } catch { /* ignore */ }
+      }
+      await reload()
+    }
+    go()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, reload])
+
+
+  const todayStr = today()
+  const todayTasks = useMemo(() => tasks.filter((t) => t.day === todayStr), [tasks, todayStr])
+  const points = useMemo(() => activity.reduce((s, a) => s + a.pts, 0), [activity])
+  const activeDays = useMemo(() => new Set(activity.map((a) => ymd(new Date(a.created_at)))), [activity])
+  const streak = useMemo(() => computeStreak(activeDays), [activeDays])
+  const week = useMemo(() => {
+    const ws = startOfWeek().getTime()
+    const inWeek = (iso: string) => new Date(iso).getTime() >= ws
+    return {
+      tasks: tasks.filter((t) => t.done_at && inWeek(t.done_at)).length,
+      sessions: sessions.filter((s) => inWeek(s.created_at)).length,
+      points: activity.filter((a) => inWeek(a.created_at)).reduce((s, a) => s + a.pts, 0),
+    }
+  }, [tasks, sessions, activity])
+
+  const badges: Badge[] = useMemo(() => {
+    const doneTasks = activity.filter((a) => a.kind === 'task').length
+    const sliced = tasks.filter((t) => t.goal_id).length
+    return [
+      { key: 'first', name: 'First Domino', desc: 'Complete your first micro-task', on: doneTasks >= 1 },
+      { key: 'kick', name: 'Kickstart Finisher', desc: 'Finish your first challenge', on: activity.some((a) => a.kind === 'challenge') },
+      { key: 'room', name: 'Room Regular', desc: 'Complete 3 co-working sessions', on: sessions.length >= 3 },
+      { key: 'honest', name: 'Honest Logger', desc: 'Check out with "partly" or "not this time" once', on: sessions.some((s) => s.result !== 'done') },
+      { key: 'slice', name: 'Slice Helper Pro', desc: 'Add 3 goal slices to your day', on: sliced >= 3 },
+      { key: 'maker', name: 'Momentum Maker', desc: 'Reach 300+ momentum points', on: points >= 300 },
+    ]
+  }, [activity, tasks, sessions, points])
+
+  // Celebrate newly unlocked badges.
+  useEffect(() => {
+    if (!user || loading) return
+    const k = `ym.badges.${user.id}`
+    const on = badges.filter((b) => b.on).map((b) => b.key)
+    if (!seenRef.current) {
+      const stored = localStorage.getItem(k)
+      seenRef.current = new Set(stored ? JSON.parse(stored) : on)
+    }
+    const fresh = badges.filter((b) => b.on && !seenRef.current!.has(b.key))
+    fresh.forEach((b) => celebrate({ tag: 'Badge unlocked', title: b.name, text: `${b.desc}. That one's yours now.`, btn: 'Love it' }))
+    fresh.forEach((b) => seenRef.current!.add(b.key))
+    localStorage.setItem(k, JSON.stringify([...seenRef.current]))
+  }, [badges, user, loading, celebrate])
+
+  const addTask: Data['addTask'] = async (label, opts) => {
+    const { data, error } = await supabase.from('tasks').insert({ label, goal_id: opts?.goal_id ?? null, mins: opts?.mins ?? 20, day: today() }).select().single()
+    if (error) { say('Could not add that. Try again?'); return }
+    setTasks((ts) => [...ts, data as Task])
+  }
+
+  const toggleTask: Data['toggleTask'] = async (t) => {
+    const done = !t.done_at
+    const done_at = done ? new Date().toISOString() : null
+    setTasks((ts) => ts.map((x) => (x.id === t.id ? { ...x, done_at } : x)))
+    await supabase.from('tasks').update({ done_at }).eq('id', t.id)
+    if (done) {
+      const { data } = await supabase.from('activity').insert({ kind: 'task', what: t.label, pts: t.pts, meta: { task_id: t.id } }).select().single()
+      if (data) setActivity((a) => [data as Activity, ...a])
+      const after = todayTasks.map((x) => (x.id === t.id ? { ...x, done_at } : x))
+      const left = after.filter((x) => !x.done_at).length
+      if (after.length >= 3 && left === 0) celebrate({ tag: `Top ${after.length} complete · +${after.reduce((s, x) => s + x.pts, 0)} pts`, title: 'All done. Today counts.', text: 'Your month just moved forward, and your streak is safe.', btn: 'Keep the momentum' })
+      else say(`+${t.pts} pts. Nice one!${left ? ` ${left} to go.` : ''}`)
+    } else {
+      const row = activity.find((a) => a.kind === 'task' && a.meta?.task_id === t.id)
+      if (row) { await supabase.from('activity').delete().eq('id', row.id); setActivity((a) => a.filter((x) => x.id !== row.id)) }
+    }
+  }
+
+  const deleteTask: Data['deleteTask'] = async (t) => {
+    setTasks((ts) => ts.filter((x) => x.id !== t.id))
+    await supabase.from('tasks').delete().eq('id', t.id)
+    const row = activity.find((a) => a.kind === 'task' && a.meta?.task_id === t.id)
+    if (row) { await supabase.from('activity').delete().eq('id', row.id); setActivity((a) => a.filter((x) => x.id !== row.id)) }
+  }
+
+  const saveGoal: Data['saveGoal'] = async (g) => {
+    const body = { area: g.area || 'Life', title: g.title, pct: g.pct ?? 0, month_focus: g.month_focus ?? '', week_focus: g.week_focus ?? '', steps: g.steps ?? [] }
+    if (g.id) {
+      const prev = goals.find((x) => x.id === g.id)
+      const { data } = await supabase.from('goals').update(body).eq('id', g.id).select().single()
+      if (data) setGoals((gs) => gs.map((x) => (x.id === g.id ? (data as Goal) : x)))
+      if (prev && body.pct >= 100 && prev.pct < 100) {
+        await supabase.from('activity').insert({ kind: 'goal', what: `Goal complete: ${g.title}`, pts: 100, meta: { goal_id: g.id } })
+        celebrate({ tag: 'Goal complete · +100 pts', title: 'You finished it.', text: `"${g.title}" is done. Take a moment. That was a year-sized thing.`, btn: 'I did that' })
+        reload()
+      }
+    } else {
+      const { data } = await supabase.from('goals').insert(body).select().single()
+      if (data) setGoals((gs) => [...gs, data as Goal])
+    }
+  }
+
+  const deleteGoal: Data['deleteGoal'] = async (id) => {
+    setGoals((gs) => gs.filter((x) => x.id !== id))
+    await supabase.from('goals').update({ archived: true }).eq('id', id)
+  }
+
+  const logWin: Data['logWin'] = async () => {
+    if (!challenge) return
+    const d = today()
+    if (challengeDays.includes(d)) { say('Already logged today. See you tomorrow!'); return }
+    // A missed day resets the run.
+    const last = challengeDays[challengeDays.length - 1]
+    let days = challengeDays
+    if (last && ymd(addDays(parseYmd(last), 1)) !== d) {
+      await supabase.from('challenge_days').delete().eq('challenge_id', challenge.id)
+      days = []
+      say('New run started. Yesterday got away, today counts.')
+    }
+    await supabase.from('challenge_days').insert({ challenge_id: challenge.id, day: d })
+    const nd = [...days, d]
+    setChallengeDays(nd)
+    await supabase.from('activity').insert({ kind: 'win', what: `${challenge.name}: day ${nd.length} logged`, pts: 20, meta: { challenge_id: challenge.id } })
+    if (nd.length >= challenge.days_target) {
+      const completed_at = new Date().toISOString()
+      await supabase.from('challenges').update({ completed_at }).eq('id', challenge.id)
+      await supabase.from('activity').insert({ kind: 'challenge', what: `${challenge.name} complete`, pts: 50, meta: { challenge_id: challenge.id } })
+      setChallenge({ ...challenge, completed_at })
+      const next = challenge.days_target < 7 ? 7 : challenge.days_target < 14 ? 14 : 30
+      celebrate({
+        tag: 'Challenge complete · +50 pts', title: `${challenge.days_target} days in a row. You did that.`, text: 'This is what momentum feels like.',
+        stats: [['tasks done', activity.filter((a) => a.kind === 'task').length], ['room sessions', sessions.length], ['points', points + 70]],
+        btn: `Start a ${next}-day sprint`, onBtn: () => { startChallenge(next) },
+      })
+    } else say(`Day ${nd.length} logged. +20 pts.`)
+    reload()
+  }
+
+  const startChallenge: Data['startChallenge'] = async (n) => {
+    const [name, description] = CHALLENGES[n] || [`${n}-Day Challenge`, `Show up ${n} days in a row.`]
+    const { data } = await supabase.from('challenges').insert({ name, description, days_target: n, started_on: today() }).select().single()
+    if (data) { setChallenge(data as Challenge); setChallengeDays([]); say(`${name} started. Day 1 is today.`) }
+  }
+
+  const saveRoomSession: Data['saveRoomSession'] = async (p) => { await insertRoom(p); await reload() }
+
+  return (
+    <Ctx.Provider value={{ loading, goals, tasks, todayTasks, activity, sessions, challenge, challengeDays, points, streak, badges, week, addTask, toggleTask, deleteTask, saveGoal, deleteGoal, logWin, startChallenge, saveRoomSession, reload }}>
+      {children}
+    </Ctx.Provider>
+  )
+}
