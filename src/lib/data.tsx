@@ -30,7 +30,7 @@ type Data = {
   deleteTask: (t: Task) => Promise<void>
   saveGoal: (g: Partial<Goal> & { title: string }) => Promise<void>
   deleteGoal: (id: string) => Promise<void>
-  logWin: () => Promise<void>
+  logWin: (opts?: { auto?: boolean }) => Promise<void>
   startChallenge: (days: number) => Promise<void>
   saveRoomSession: (p: PendingRoom) => Promise<void>
   reload: () => Promise<void>
@@ -259,6 +259,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const left = after.filter((x) => !x.done_at).length
       if (after.length === TOP && left === 0) celebrate({ tag: `Top ${after.length} complete · +${after.reduce((s, x) => s + x.pts, 0)} pts`, title: 'All done. Today counts.', text: 'Your month just moved forward, and your streak is safe.', btn: 'Keep the momentum' })
       else say(t.source === 'bonus' ? `Bonus round done! +${t.pts} pts.` : `+${t.pts} pts. Nice one!${left ? ` ${left} to go.` : ''}`)
+      await logWin({ auto: true })
     } else {
       const row = activity.find((a) => a.kind === 'task' && a.meta?.task_id === t.id)
       if (row) { await supabase.from('activity').delete().eq('id', row.id); setActivity((a) => a.filter((x) => x.id !== row.id)) }
@@ -294,10 +295,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await supabase.from('goals').update({ archived: true }).eq('id', id)
   }
 
-  const logWin: Data['logWin'] = async () => {
-    if (!challenge) return
+  // auto: called when a task or room session is finished, so the challenge fills itself quietly.
+  const logWin: Data['logWin'] = async (opts) => {
+    const auto = !!opts?.auto
+    if (!challenge || (auto && challenge.completed_at)) return
     const d = today()
-    if (challengeDays.includes(d)) { say('Already logged today. See you tomorrow!'); return }
+    if (challengeDays.includes(d)) { if (!auto) say('Already logged today. See you tomorrow!'); return }
     // A missed day resets the run.
     const last = challengeDays[challengeDays.length - 1]
     let days = challengeDays
@@ -321,7 +324,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         stats: [['tasks done', activity.filter((a) => a.kind === 'task').length], ['room sessions', sessions.length], ['points', points + 70]],
         btn: `Start a ${next}-day sprint`, onBtn: () => { startChallenge(next) },
       })
-    } else say(`Day ${nd.length} logged. +20 pts.`)
+    } else if (!auto) say(`Day ${nd.length} logged. +20 pts.`)
     reload()
   }
 
@@ -331,7 +334,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (data) { setChallenge(data as Challenge); setChallengeDays([]); say(`${name} started. Day 1 is today.`) }
   }
 
-  const saveRoomSession: Data['saveRoomSession'] = async (p) => { await insertRoom(p); await reload() }
+  const saveRoomSession: Data['saveRoomSession'] = async (p) => { await insertRoom(p); await reload(); await logWin({ auto: true }) }
 
   return (
     <Ctx.Provider value={{ loading, goals, tasks, todayTasks, laterTasks, swapTask, notToday, moveToToday, fillOne, activity, sessions, challenge, challengeDays, points, streak, badges, week, addTask, toggleTask, deleteTask, saveGoal, deleteGoal, logWin, startChallenge, saveRoomSession, reload }}>

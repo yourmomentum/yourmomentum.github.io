@@ -36,10 +36,47 @@ export default function TopThree() {
   }
   const bonus = async () => { if (!(await d.fillOne('bonus'))) { setBonusMode(true); say('Add one bonus task below.') } }
 
+  const laterShelf = d.laterTasks.length > 0 && (
+
+        <div className="col" style={{ gap: 8 }}>
+          <button className="btn-link" style={{ alignSelf: 'flex-start', color: '#6E6054', fontSize: 13 }} aria-expanded={showLater} onClick={() => setShowLater((x) => !x)}>{showLater ? '▾' : '▸'} Later shelf ({d.laterTasks.length})</button>
+          {showLater && d.laterTasks.map((t) => (
+            <div key={t.id} className="soft-box row" style={{ gap: 8, padding: '8px 12px' }}>
+              <span className="grow" style={{ fontSize: 14, fontWeight: 600 }}>{t.label}</span>
+              <button className="pill sm" onClick={async () => { if (await d.moveToToday(t)) say('Moved to today.') }}>Do today</button>
+              <button className="icon-btn" onClick={() => d.deleteTask(t)} aria-label={`Delete "${t.label}"`}><Trash size={16} /></button>
+            </div>
+          ))}
+        </div>
+      )
+
+  if (allDone && !bonusMode) return (
+    <section className="card col" style={{ gap: 14, minWidth: 0, background: 'linear-gradient(180deg, #F2FAF5 0%, #fff 70%)', borderColor: '#CDEBD9' }}>
+      <div className="col" style={{ gap: 4 }}>
+        <span style={{ fontSize: 12, fontWeight: 800, color: '#1E6B45', textTransform: 'uppercase', letterSpacing: '.08em' }}>Today's Top {TOP} · all done</span>
+        <h2 className="h" style={{ fontSize: 28, color: '#155A39' }}>You're done for today.</h2>
+        <div className="sub" style={{ fontSize: 15 }}>Rest counts too. Tomorrow starts fresh with a new three.</div>
+      </div>
+      <div className="col" style={{ gap: 6 }}>
+        {list.map((t) => (
+          <div key={t.id} className="row" style={{ gap: 10, fontSize: 14, color: '#4E6B5A' }}>
+            <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: '50%', background: '#1E7A4D', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><Check size={12} /></span>
+            <span className="grow" style={{ textDecoration: 'line-through', textDecorationColor: '#9CC8AF' }}>{t.label}</span>
+            <button className="btn-link" style={{ fontSize: 12, color: '#6E6054', minHeight: 24 }} onClick={() => d.toggleTask(t)} aria-label={`Mark "${t.label}" not done`}>Undo</button>
+          </div>
+        ))}
+      </div>
+      <div className="row wrap" style={{ gap: 10 }}>
+        <button className="pill" onClick={bonus}>On a roll? Bonus round</button>
+      </div>
+      {laterShelf}
+    </section>
+  )
+
   return (
     <section className="card col" style={{ gap: 12, minWidth: 0 }}>
       <div className="row wrap between">
-        <div><h2 className="h" style={{ fontSize: 24 }}>Today's Top 3</h2><div className="sub">Small, finishable wins that move your month forward ({Math.min(done, TOP)}/{TOP} done)</div></div>
+        <div><h2 className="h" style={{ fontSize: 28 }}>Today's Top 3</h2><div className="sub">Small, finishable wins that move your month forward ({Math.min(done, TOP)}/{TOP} done)</div></div>
         {!allDone && <button className="pill" onClick={stuck}>Stuck? Next smallest step</button>}
       </div>
 
@@ -78,12 +115,6 @@ export default function TopThree() {
         <div className="sub" style={{ textAlign: 'center', padding: '4px 0' }}><Link to="/goals">Add a yearly goal</Link> and your Top 3 will fill itself each morning.</div>
       )}
 
-      {allDone && !bonusMode && (
-        <div className="row wrap between" style={{ background: '#F2FAF5', border: '1px solid #CDEBD9', borderRadius: 18, padding: '14px 16px', gap: 10 }}>
-          <span><b style={{ color: '#155A39' }}>All {TOP} done. Today counts.</b><div className="sub" style={{ fontSize: 13 }}>Rest is allowed. Or, if you're on a roll…</div></span>
-          <button className="pill" onClick={bonus}>Bonus round?</button>
-        </div>
-      )}
 
       {asking ? (
         <div className="col" style={{ gap: 10, background: '#FFF6EE', border: '1px solid #F6D2B6', borderRadius: 18, padding: 16 }}>
@@ -102,18 +133,7 @@ export default function TopThree() {
         </form>
       )}
 
-      {d.laterTasks.length > 0 && (
-        <div className="col" style={{ gap: 8 }}>
-          <button className="btn-link" style={{ alignSelf: 'flex-start', color: '#6E6054', fontSize: 13 }} aria-expanded={showLater} onClick={() => setShowLater((x) => !x)}>{showLater ? '▾' : '▸'} Later shelf ({d.laterTasks.length})</button>
-          {showLater && d.laterTasks.map((t) => (
-            <div key={t.id} className="soft-box row" style={{ gap: 8, padding: '8px 12px' }}>
-              <span className="grow" style={{ fontSize: 14, fontWeight: 600 }}>{t.label}</span>
-              <button className="pill sm" onClick={async () => { if (await d.moveToToday(t)) say('Moved to today.') }}>Do today</button>
-              <button className="icon-btn" onClick={() => d.deleteTask(t)} aria-label={`Delete "${t.label}"`}><Trash size={16} /></button>
-            </div>
-          ))}
-        </div>
-      )}
+      {laterShelf}
     </section>
   )
 }
