@@ -7,7 +7,7 @@ import { Chart, Flame, Home, Medal, Target, Users } from './Icons'
 const NAV = [['/', 'Focus', Home], ['/goals', 'Goals', Target], ['/rooms', 'Co-working', Users], ['/progress', 'Progress', Chart]] as const
 
 export default function Layout() {
-  const { user, displayName } = useAuth()
+  const { user, displayName, isAnon } = useAuth()
   const data = useData()
   const now = new Date()
   const badgeCount = data.badges.filter((b) => b.on).length
@@ -30,7 +30,7 @@ export default function Layout() {
             </div>
           )}
           {user
-            ? <Link className="pill dark" to="/account" title="Your account">{displayName}</Link>
+            ? (isAnon ? <Link className="pill" to="/account" title="Keep your progress on every device">Save my account</Link> : <Link className="pill dark" to="/account" title="Your account">{displayName}</Link>)
             : <Link className="pill" to="/login">Log in</Link>}
         </div>
       </header>

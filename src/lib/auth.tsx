@@ -7,6 +7,9 @@ type AuthCtx = {
   ready: boolean
   session: Session | null
   user: User | null
+  isAnon: boolean
+  hasName: boolean
+  setName: (n: string) => Promise<void>
   profile: Profile | null
   guestName: string
   setGuestName: (n: string) => void
@@ -31,9 +34,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-      loadProfile(data.session?.user.id).finally(() => setReady(true))
+    supabase.auth.getSession().then(async ({ data }) => {
+      let s = data.session
+      // No account yet? Quietly create an anonymous one so everything saves on this device.
+      if (!s) {
+        const name = localStorage.getItem('ym.guestName') || ''
+        const res = await supabase.auth.signInAnonymously({ options: { data: { display_name: name } } })
+        s = res.data.session
+      }
+      setSession(s)
+      loadProfile(s?.user.id).finally(() => setReady(true))
     })
     const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
       setSession(s)
@@ -43,13 +53,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const setGuestName = (n: string) => { setGuestNameState(n); localStorage.setItem('ym.guestName', n) }
-  const displayName = profile?.display_name || (session?.user.email?.split('@')[0] ?? '') || guestName || 'Guest'
+  const isAnon = !!session?.user.is_anonymous
+  const profName = profile?.display_name && profile.display_name !== 'Friend' ? profile.display_name : ''
+  const hasName = !!(profName || guestName)
+  const displayName = profName || guestName || (session?.user.email?.split('@')[0] ?? '') || 'Friend'
+  const setName = async (n: string) => {
+    const v = n.trim(); if (!v) return
+    setGuestName(v)
+    if (session) { await supabase.from('profiles').update({ display_name: v }).eq('id', session.user.id); await loadProfile(session.user.id) }
+  }
 
   return (
     <Ctx.Provider value={{
-      ready, session, user: session?.user ?? null, profile, guestName, setGuestName, displayName,
+      ready, session, user: session?.user ?? null, isAnon, hasName, setName, profile, guestName, setGuestName, displayName,
       refreshProfile: () => loadProfile(session?.user.id),
-      signOut: async () => { await supabase.auth.signOut() },
+      signOut: async () => {
+        await supabase.auth.signOut()
+        const res = await supabase.auth.signInAnonymously()
+        setSession(res.data.session)
+      },
     }}>
       {children}
     </Ctx.Provider>

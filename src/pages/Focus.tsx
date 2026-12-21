@@ -12,15 +12,18 @@ import Welcome from './Welcome'
 const CHEER = ['One tiny task and today counts.', 'You\u2019re moving. Keep rolling.', 'Two down. One more and today is a full win.', 'Every task done. Rest counts too.']
 
 export default function Focus() {
-  const { user, displayName, ready } = useAuth()
+  const { user, displayName, ready, hasName } = useAuth()
   if (!ready) return null
   if (!user) return <Welcome />
-  return <Dashboard name={displayName} />
+  return <Dashboard name={hasName ? displayName : ''} />
 }
 
 function Dashboard({ name }: { name: string }) {
   const d = useData()
   const { say } = useUi()
+  const { isAnon, setName } = useAuth()
+  const [nameDraft, setNameDraft] = useState('')
+  const [hideSave, setHideSave] = useState(() => localStorage.getItem('ym.hideSave') === '1')
   const { total } = useLobby()
   const nav = useNavigate()
   const [adding, setAdding] = useState('')
@@ -42,7 +45,22 @@ function Dashboard({ name }: { name: string }) {
 
   return (
     <main className="page">
-      <div><h1 className="h" style={{ fontSize: 30 }}>{greetingWord()}, {name}.</h1><div className="sub" style={{ fontSize: 15 }}>{d.streak > 1 ? `${d.streak} days running. ` : ''}{CHEER[Math.min(done, 3)]}</div></div>
+      {!name && (
+        <form className="card row wrap" style={{ gap: 12, background: '#FFF6EE', borderColor: '#F6D2B6' }} onSubmit={(e) => { e.preventDefault(); setName(nameDraft) }}>
+          <div className="grow" style={{ minWidth: 220 }}><b>Welcome! What should we call you?</b><div className="sub">No sign-up needed. Your progress saves on this device.</div></div>
+          <label htmlFor="firstname" style={{ position: 'absolute', left: -9999 }}>Your first name</label>
+          <input id="firstname" className="field" style={{ width: 200 }} value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} placeholder="First name" maxLength={40} autoComplete="given-name" />
+          <button className="btno">Let's go</button>
+        </form>
+      )}
+      {name && isAnon && !hideSave && d.activity.length > 0 && (
+        <div className="card row wrap" style={{ gap: 12, padding: '14px 18px' }}>
+          <span className="grow sub" style={{ minWidth: 220 }}><b style={{ color: '#2A1D14' }}>Your progress is saved on this device.</b> Save your account to keep it on your phone and laptop too.</span>
+          <Link className="pill" to="/login?mode=signup&next=/">Save my account</Link>
+          <button className="icon-btn" aria-label="Hide this" onClick={() => { localStorage.setItem('ym.hideSave', '1'); setHideSave(true) }}>×</button>
+        </div>
+      )}
+      <div><h1 className="h" style={{ fontSize: 30 }}>{greetingWord()}{name ? `, ${name}` : ''}.</h1><div className="sub" style={{ fontSize: 15 }}>{d.streak > 1 ? `${d.streak} days running. ` : ''}{CHEER[Math.min(done, 3)]}</div></div>
 
       {ch && (
         <section className="hero" style={{ padding: '30px 34px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 24 }}>

@@ -15,7 +15,7 @@ const RES = { done: ['You did it!', 'Intent set, intent delivered. That\u2019s m
 
 export default function Room() {
   const { slug = '' } = useParams()
-  const { user, displayName, guestName, setGuestName } = useAuth()
+  const { user, displayName, guestName, setGuestName, hasName, isAnon, setName } = useAuth()
   const data = useData()
   const { say, celebrate } = useUi()
   const nav = useNavigate()
@@ -37,7 +37,7 @@ export default function Room() {
     else sessionStorage.setItem('ym.room', JSON.stringify({ slug, intent, len, endsAt, stage }))
   }, [slug, intent, len, endsAt, stage])
 
-  const name = user ? displayName : guestName
+  const name = hasName ? displayName : guestName
   const me: Omit<Member, 'key'> | null = room && name && stage !== 'intent' ? { name, intent, status: stage === 'result' ? (result ?? 'done') : 'focus', endsAt, loggedIn: !!user } : null
   const { members, feed, cheersForMe, sendCheckin, cheer } = useRoom(room ? slug : null, me)
   const others = members.filter((m) => m.key !== clientId)
@@ -55,7 +55,7 @@ export default function Room() {
   if (room === null) return <main className="page"><div className="card empty">This room doesn't exist any more. <Link to="/rooms">See open rooms</Link></div></main>
 
   const start = () => {
-    if (!user) { const n = nameDraft.trim(); if (!n) { say('Add your first name so the room knows who\u2019s here.'); return } setGuestName(n) }
+    if (!hasName) { const n = nameDraft.trim(); if (!n) { say('Add your first name so the room knows who\u2019s here.'); return } if (user) setName(n); else setGuestName(n) }
     if (!intent.trim()) { say('Write one line about what you\u2019ll work on.'); return }
     setEndsAt(Date.now() + len * 60000); setStage('focus')
     try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission() } catch { /* ignore */ }
@@ -82,15 +82,15 @@ export default function Room() {
         <div className="grid-2">
           <section className="card col" style={{ gap: 14 }}>
             <Link to="/rooms" className="btn-link" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>← All rooms</Link>
-            <div className="eyebrow">{room.name} · {user ? 'Logged in' : 'Joining as guest'}</div>
+            <div className="eyebrow">{room.name} · {user && !isAnon ? 'Logged in' : 'Joining as guest'}</div>
             <h1 className="h" style={{ fontSize: 30 }}>What will you work on?</h1>
-            {!user && (<><label htmlFor="gn" className="sub">Your first name</label><input id="gn" className="field" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} maxLength={40} autoComplete="given-name" placeholder="So the room can cheer you on" /></>)}
+            {!hasName && (<><label htmlFor="gn" className="sub">Your first name</label><input id="gn" className="field" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} maxLength={40} autoComplete="given-name" placeholder="So the room can cheer you on" /></>)}
             <label htmlFor="intent" className="sub">One line. Everyone in the room will see it.</label>
             <input id="intent" className="field" value={intent} onChange={(e) => setIntent(e.target.value)} placeholder="e.g. Draft the homepage intro" maxLength={140} onKeyDown={(e) => e.key === 'Enter' && start()} />
             <div className="eyebrow">Session length</div>
             <div className="row" style={{ gap: 8 }}>{[25, 50, 90].map((n) => <button key={n} className={`chip ${n === len ? 'on' : ''}`} onClick={() => setLen(n)}>{n} min</button>)}</div>
             <button className="btno" onClick={start}>Post my intent and start</button>
-            {!user && <div className="sub" style={{ fontSize: 13 }}>Guests can join freely. <Link to={`/login?next=/rooms/${slug}`}>Log in</Link> to save sessions and earn badges.</div>}
+            {(!user || isAnon) && <div className="sub" style={{ fontSize: 13 }}>Guests can join freely. {user ? 'Your sessions save on this device.' : <><Link to={`/login?next=/rooms/${slug}`}>Log in</Link> to save sessions and earn badges.</>}</div>}
           </section>
           <section className="card col" style={{ gap: 12 }}>
             <div className="eyebrow">Already in the room</div>
