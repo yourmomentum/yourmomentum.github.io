@@ -16,7 +16,7 @@ function GoalsInner() {
   const [sliced, setSliced] = useState<Record<string, boolean>>({})
   const [editing, setEditing] = useState<Partial<Goal> | null>(null)
 
-  const addedToday = (g: Goal, step: string) => d.todayTasks.some((t) => t.goal_id === g.id && t.label === step)
+  const addedToday = (g: Goal, step: string) => [...d.todayTasks, ...d.laterTasks].some((t) => t.goal_id === g.id && t.label === step)
 
   return (
     <main className="page">
@@ -52,7 +52,7 @@ function GoalsInner() {
                     return (
                       <div key={s} className="row between" style={{ borderTop: '1px solid #F3E6D9', paddingTop: 8 }}>
                         <span style={{ fontSize: 14, fontWeight: 600 }}>{s}</span>
-                        <button className={`pill ${a ? 'on' : ''}`} disabled={a} onClick={async () => { await d.addTask(s, { goal_id: g.id, mins: 20 }); say('Added to today\u2019s list.') }}>{a ? 'Added' : 'Add to today'}</button>
+                        <button className={`pill ${a ? 'on' : ''}`} disabled={a} onClick={async () => { const w = await d.addTask(s, { goal_id: g.id, mins: 20 }); if (w) say(w === 'today' ? 'Added to today\u2019s list.' : 'Your Top 3 is full, so it\u2019s on your Later shelf.') }}>{a ? 'Added' : 'Add to today'}</button>
                       </div>
                     )
                   })}

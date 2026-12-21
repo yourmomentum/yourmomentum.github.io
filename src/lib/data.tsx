@@ -5,7 +5,8 @@ import { useUi } from './ui'
 import { addDays, parseYmd, startOfWeek, today, ymd } from './dates'
 
 export type Goal = { id: string; area: string; title: string; pct: number; month_focus: string; week_focus: string; steps: string[]; year: number; archived: boolean; created_at: string }
-export type Task = { id: string; goal_id: string | null; label: string; mins: number; pts: number; day: string; done_at: string | null; created_at: string }
+export type Task = { id: string; goal_id: string | null; label: string; mins: number; pts: number; day: string; done_at: string | null; created_at: string; status: 'today' | 'later'; source: 'manual' | 'suggested' | 'leftover' | 'bonus' }
+export const TOP = 3
 export type Activity = { id: string; kind: string; what: string; pts: number; meta: Record<string, unknown>; created_at: string }
 export type Challenge = { id: string; name: string; description: string; days_target: number; started_on: string; completed_at: string | null; created_at: string }
 export type RoomSession = { id: string; room_slug: string; room_name: string; intent: string; length_min: number; result: 'done' | 'part' | 'not'; created_at: string }
@@ -16,11 +17,15 @@ export type PendingRoom = { room_slug: string; room_name: string; intent: string
 
 type Data = {
   loading: boolean
-  goals: Goal[]; tasks: Task[]; todayTasks: Task[]; activity: Activity[]; sessions: RoomSession[]
+  goals: Goal[]; tasks: Task[]; todayTasks: Task[]; laterTasks: Task[]; activity: Activity[]; sessions: RoomSession[]
   challenge: Challenge | null; challengeDays: string[]
   points: number; streak: number; badges: Badge[]
   week: { tasks: number; sessions: number; points: number }
-  addTask: (label: string, opts?: { goal_id?: string | null; mins?: number }) => Promise<void>
+  addTask: (label: string, opts?: { goal_id?: string | null; mins?: number; source?: Task['source'] }) => Promise<'today' | 'later' | null>
+  swapTask: (t: Task) => Promise<void>
+  notToday: (t: Task) => Promise<void>
+  moveToToday: (t: Task) => Promise<boolean>
+  fillOne: (source?: Task['source']) => Promise<boolean>
   toggleTask: (t: Task) => Promise<void>
   deleteTask: (t: Task) => Promise<void>
   saveGoal: (g: Partial<Goal> & { title: string }) => Promise<void>
@@ -64,7 +69,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const yearStart = `${new Date().getFullYear() - 1}-12-01`
     const [g, t, a, s, c] = await Promise.all([
       supabase.from('goals').select('*').eq('archived', false).order('created_at'),
-      supabase.from('tasks').select('*').gte('day', ymd(addDays(new Date(), -60))).order('created_at'),
+      supabase.from('tasks').select('*').or(`status.eq.later,day.gte.${ymd(addDays(new Date(), -60))}`).order('created_at'),
       supabase.from('activity').select('*').gte('created_at', yearStart).order('created_at', { ascending: false }).limit(5000),
       supabase.from('room_sessions').select('*').gte('created_at', yearStart).order('created_at', { ascending: false }),
       supabase.from('challenges').select('*').order('created_at', { ascending: false }).limit(1),
@@ -110,7 +115,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
 
   const todayStr = today()
-  const todayTasks = useMemo(() => tasks.filter((t) => t.day === todayStr), [tasks, todayStr])
+  const todayTasks = useMemo(() => tasks.filter((t) => t.day === todayStr && t.status === 'today'), [tasks, todayStr])
+  const laterTasks = useMemo(() => tasks.filter((t) => t.status === 'later' && !t.done_at), [tasks])
+
+  // Next slices to suggest: unfinished slices, one goal at a time (round-robin), skipping anything already on today's list.
+  const candidates = useCallback((onlyGoal?: string | null, exclude: Task[] = []) => {
+    const busy = new Set([...tasks.filter((t) => t.status === 'today' && t.day === todayStr), ...exclude].map((t) => `${t.goal_id}|${t.label}`))
+    const doneSet = new Set(tasks.filter((t) => t.done_at).map((t) => `${t.goal_id}|${t.label}`))
+    const pools = goals.filter((g) => !onlyGoal || g.id === onlyGoal).filter((g) => g.pct < 100)
+      .map((g) => g.steps.filter(Boolean).filter((st) => !busy.has(`${g.id}|${st}`) && !doneSet.has(`${g.id}|${st}`)).map((label) => ({ goal_id: g.id, label })))
+    const out: { goal_id: string; label: string }[] = []
+    for (let i = 0; pools.some((p) => p.length > i); i++) pools.forEach((p) => { if (p[i]) out.push(p[i]) })
+    return out
+  }, [goals, tasks, todayStr])
   const points = useMemo(() => activity.reduce((s, a) => s + a.pts, 0), [activity])
   const activeDays = useMemo(() => new Set(activity.map((a) => ymd(new Date(a.created_at)))), [activity])
   const streak = useMemo(() => computeStreak(activeDays), [activeDays])
@@ -152,10 +169,82 @@ export function DataProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(k, JSON.stringify([...seenRef.current]))
   }, [badges, user, loading, celebrate])
 
+  const insertTask = async (row: Partial<Task>) => {
+    const { data, error } = await supabase.from('tasks').insert({ mins: 20, day: today(), status: 'today', source: 'manual', ...row }).select().single()
+    if (error || !data) return null
+    setTasks((ts) => [...ts, data as Task]); return data as Task
+  }
+  const openSlots = () => { const open = todayTasks.filter((t) => !t.done_at).length; const allDone = todayTasks.length >= TOP && open === 0; return allDone ? 0 : Math.max(0, TOP - todayTasks.length) }
+
   const addTask: Data['addTask'] = async (label, opts) => {
-    const { data, error } = await supabase.from('tasks').insert({ label, goal_id: opts?.goal_id ?? null, mins: opts?.mins ?? 20, day: today() }).select().single()
-    if (error) { say('Could not add that. Try again?'); return }
-    setTasks((ts) => [...ts, data as Task])
+    // No goal, or the list is full: it goes to the Later shelf, out of sight.
+    const hasGoals = goals.length > 0
+    const toLater = (hasGoals && !opts?.goal_id && opts?.source !== 'bonus') || (opts?.source !== 'bonus' && openSlots() === 0)
+    const t = await insertTask({ label, goal_id: opts?.goal_id ?? null, mins: opts?.mins ?? 20, status: toLater ? 'later' : 'today', source: opts?.source ?? 'manual' })
+    if (!t) { say('Could not add that. Try again?'); return null }
+    return toLater ? 'later' : 'today'
+  }
+
+  const fillOne: Data['fillOne'] = async (source = 'suggested') => {
+    const c = candidates()[0]
+    if (!c) return false
+    return !!(await insertTask({ ...c, source }))
+  }
+
+  // Each morning: offer yesterday's leftovers first, then one slice per goal, up to 3. Runs once a day per person.
+  useEffect(() => {
+    if (!user || loading) return
+    const k = `ym.filled.${user.id}.${todayStr}`
+    if (localStorage.getItem(k)) return
+    const run = async () => {
+      let slots = TOP - todayTasks.length
+      if (slots <= 0) { localStorage.setItem(k, '1'); return }
+      // Nothing to suggest yet (no goals or slices)? Try again once they add some.
+      if (!goals.some((g) => g.steps.length) && !tasks.some((t) => t.status === 'today' && !t.done_at && t.day < todayStr)) return
+      localStorage.setItem(k, '1')
+      const leftovers = tasks.filter((t) => t.status === 'today' && !t.done_at && t.day < todayStr && t.day >= ymd(addDays(new Date(), -7)))
+        .sort((a, b) => (a.day < b.day ? 1 : -1))
+      const moved: Task[] = []
+      for (const t of leftovers.slice(0, Math.min(slots, 1))) {
+        await supabase.from('tasks').update({ day: todayStr, source: 'leftover' }).eq('id', t.id)
+        moved.push({ ...t, day: todayStr, source: 'leftover' }); slots--
+      }
+      if (moved.length) setTasks((ts) => ts.map((x) => moved.find((m) => m.id === x.id) || x))
+      const picks = candidates(undefined, moved).slice(0, slots)
+      if (!picks.length) return
+      const { data } = await supabase.from('tasks').insert(picks.map((p) => ({ ...p, mins: 20, day: todayStr, status: 'today', source: 'suggested' }))).select()
+      if (data) setTasks((ts) => [...ts, ...(data as Task[])])
+    }
+    run()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, loading, todayStr, goals.length])
+
+  const swapTask: Data['swapTask'] = async (t) => {
+    const next = candidates(t.goal_id)[0] || candidates()[0]
+    if (!next) { say(t.goal_id ? 'No other slices left for this goal. Add more in Goals.' : 'No suggestions yet. Add slices to a goal first.'); return }
+    if (t.source === 'manual') {
+      // Something they wrote themselves isn't thrown away: it waits on the Later shelf.
+      setTasks((ts) => ts.map((x) => (x.id === t.id ? { ...x, status: 'later' } : x)))
+      await supabase.from('tasks').update({ status: 'later' }).eq('id', t.id)
+      await insertTask({ ...next, source: 'suggested' })
+    } else {
+      setTasks((ts) => ts.map((x) => (x.id === t.id ? { ...x, ...next, source: 'suggested' } : x)))
+      await supabase.from('tasks').update({ goal_id: next.goal_id, label: next.label, source: 'suggested' }).eq('id', t.id)
+    }
+  }
+
+  const notToday: Data['notToday'] = async (t) => {
+    const tomorrow = ymd(addDays(new Date(), 1))
+    setTasks((ts) => ts.map((x) => (x.id === t.id ? { ...x, day: tomorrow } : x)))
+    await supabase.from('tasks').update({ day: tomorrow }).eq('id', t.id)
+    say('Moved to tomorrow. No guilt.')
+  }
+
+  const moveToToday: Data['moveToToday'] = async (t) => {
+    if (openSlots() === 0) { say('Today’s Top 3 is full. Finish one first.'); return false }
+    setTasks((ts) => ts.map((x) => (x.id === t.id ? { ...x, status: 'today', day: todayStr } : x)))
+    await supabase.from('tasks').update({ status: 'today', day: todayStr }).eq('id', t.id)
+    return true
   }
 
   const toggleTask: Data['toggleTask'] = async (t) => {
@@ -168,8 +257,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (data) setActivity((a) => [data as Activity, ...a])
       const after = todayTasks.map((x) => (x.id === t.id ? { ...x, done_at } : x))
       const left = after.filter((x) => !x.done_at).length
-      if (after.length >= 3 && left === 0) celebrate({ tag: `Top ${after.length} complete · +${after.reduce((s, x) => s + x.pts, 0)} pts`, title: 'All done. Today counts.', text: 'Your month just moved forward, and your streak is safe.', btn: 'Keep the momentum' })
-      else say(`+${t.pts} pts. Nice one!${left ? ` ${left} to go.` : ''}`)
+      if (after.length === TOP && left === 0) celebrate({ tag: `Top ${after.length} complete · +${after.reduce((s, x) => s + x.pts, 0)} pts`, title: 'All done. Today counts.', text: 'Your month just moved forward, and your streak is safe.', btn: 'Keep the momentum' })
+      else say(t.source === 'bonus' ? `Bonus round done! +${t.pts} pts.` : `+${t.pts} pts. Nice one!${left ? ` ${left} to go.` : ''}`)
     } else {
       const row = activity.find((a) => a.kind === 'task' && a.meta?.task_id === t.id)
       if (row) { await supabase.from('activity').delete().eq('id', row.id); setActivity((a) => a.filter((x) => x.id !== row.id)) }
@@ -245,7 +334,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const saveRoomSession: Data['saveRoomSession'] = async (p) => { await insertRoom(p); await reload() }
 
   return (
-    <Ctx.Provider value={{ loading, goals, tasks, todayTasks, activity, sessions, challenge, challengeDays, points, streak, badges, week, addTask, toggleTask, deleteTask, saveGoal, deleteGoal, logWin, startChallenge, saveRoomSession, reload }}>
+    <Ctx.Provider value={{ loading, goals, tasks, todayTasks, laterTasks, swapTask, notToday, moveToToday, fillOne, activity, sessions, challenge, challengeDays, points, streak, badges, week, addTask, toggleTask, deleteTask, saveGoal, deleteGoal, logWin, startChallenge, saveRoomSession, reload }}>
       {children}
     </Ctx.Provider>
   )

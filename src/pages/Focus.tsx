@@ -1,12 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useData } from '../lib/data'
 import { useLobby } from '../lib/realtime'
-import { useUi } from '../lib/ui'
 import { greetingWord, MON3, today, weekOfMonth } from '../lib/dates'
-import { Check, Plus, Trash } from '../components/Icons'
 import ScheduleSheet from '../components/ScheduleSheet'
+import TopThree from '../components/TopThree'
 import Welcome from './Welcome'
 
 const CHEER = ['One tiny task and today counts.', 'You\u2019re moving. Keep rolling.', 'Two down. One more and today is a full win.', 'Every task done. Rest counts too.']
@@ -20,28 +19,16 @@ export default function Focus() {
 
 function Dashboard({ name }: { name: string }) {
   const d = useData()
-  const { say } = useUi()
   const { isAnon, setName } = useAuth()
   const [nameDraft, setNameDraft] = useState('')
   const [hideSave, setHideSave] = useState(() => localStorage.getItem('ym.hideSave') === '1')
   const { total } = useLobby()
   const nav = useNavigate()
-  const [adding, setAdding] = useState('')
-  const [goalId, setGoalId] = useState('')
   const [sheet, setSheet] = useState(false)
-  const done = d.todayTasks.filter((t) => t.done_at).length
+  const done = Math.min(3, d.todayTasks.filter((t) => t.done_at).length)
   const ch = d.challenge
   const loggedToday = d.challengeDays.includes(today())
   const now = new Date()
-
-  const add = async (e: FormEvent) => {
-    e.preventDefault(); const l = adding.trim(); if (!l) return
-    await d.addTask(l, { goal_id: goalId || null }); setAdding('')
-  }
-  const stuck = () => {
-    const t = d.todayTasks.find((x) => !x.done_at)
-    say(t ? `Next smallest step: set a 5-minute timer and start "${t.label}". Just the first line.` : d.todayTasks.length ? 'All done today. Rest counts too.' : 'Add one tiny task. Something you could finish in 20 minutes.')
-  }
 
   return (
     <main className="page">
@@ -79,38 +66,7 @@ function Dashboard({ name }: { name: string }) {
       )}
 
       <div className="grid-main">
-        <section className="card col" style={{ gap: 12, minWidth: 0 }}>
-          <div className="row wrap between">
-            <div><h2 className="h" style={{ fontSize: 24 }}>Today's Top 3</h2><div className="sub">Small, finishable wins that move your month forward ({done}/{d.todayTasks.length || 3} done)</div></div>
-            <button className="pill" onClick={stuck}>Stuck? Next smallest step</button>
-          </div>
-          {d.todayTasks.map((t) => {
-            const goal = d.goals.find((g) => g.id === t.goal_id)
-            return (
-              <div key={t.id} className={`task ${t.done_at ? 'done' : ''}`}>
-                <button className="box" onClick={() => d.toggleTask(t)} aria-label={t.done_at ? `Mark "${t.label}" not done` : `Mark "${t.label}" done`}><Check /></button>
-                <span className="grow col" style={{ gap: 6, cursor: 'pointer' }} onClick={() => d.toggleTask(t)}>
-                  <span className="label">{t.label}</span>
-                  <span className="row" style={{ gap: 8 }}>{goal && <span className="goaltag">{goal.title}</span>}<span style={{ fontSize: 12, color: '#8A7B6E', fontWeight: 600 }}>~{t.mins} min</span></span>
-                </span>
-                <span className="pts">{t.done_at ? `Done +${t.pts}` : `+${t.pts} pts`}</span>
-                <button className="icon-btn" onClick={() => d.deleteTask(t)} aria-label={`Remove "${t.label}"`}><Trash /></button>
-              </div>
-            )
-          })}
-          {!d.loading && d.todayTasks.length === 0 && <div className="empty">Nothing on today's list yet. What's one small thing you could finish in 20 minutes?</div>}
-          <form onSubmit={add} className="row wrap" style={{ gap: 8 }}>
-            <label htmlFor="newtask" className="sr-only" style={{ position: 'absolute', left: -9999 }}>New micro-task</label>
-            <input id="newtask" className="field grow" style={{ minWidth: 200 }} value={adding} onChange={(e) => setAdding(e.target.value)} placeholder={d.todayTasks.length < 3 ? 'Add a micro-task for today' : 'Add another (keep it small)'} maxLength={300} />
-            {d.goals.length > 0 && (
-              <select aria-label="Link to a goal" className="field" style={{ width: 'auto', maxWidth: 200 }} value={goalId} onChange={(e) => setGoalId(e.target.value)}>
-                <option value="">No goal</option>
-                {d.goals.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
-              </select>
-            )}
-            <button className="btno" aria-label="Add task"><Plus /> Add</button>
-          </form>
-        </section>
+        <TopThree />
 
         <div className="col" style={{ gap: 24, minWidth: 0 }}>
           <section className="card col" style={{ gap: 12 }}>
