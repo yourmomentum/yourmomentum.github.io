@@ -24,9 +24,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Work out the site's base path
+        run: |
+          REPO="${{ github.event.repository.name }}"
+          if [[ "$REPO" == *.github.io ]]; then echo "BASE_PATH=/" >> "$GITHUB_ENV"; else echo "BASE_PATH=/$REPO/" >> "$GITHUB_ENV"; fi
       - run: npm run build
-        env:
-          BASE_PATH: /${{ github.event.repository.name }}/
+      - name: Point the 404 fallback at the base path
+        run: sed -i "s#__BASE__#${BASE_PATH}#g" dist/404.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
