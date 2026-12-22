@@ -121,7 +121,8 @@ function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => voi
         <button type="button" className="btn-link" style={{ alignSelf: 'flex-start' }} onClick={() => set('steps', [...steps, ''])}>+ Add another slice</button>
         {g.id && (<>
           <label htmlFor="gp" className="sub">Progress: <b>{g.pct}%</b></label>
-          <input id="gp" type="range" min={0} max={100} step={5} value={g.pct || 0} onChange={(e) => set('pct', Number(e.target.value))} style={{ accentColor: '#C9531C' }} />
+          <div className="sub" style={{ fontSize: 13 }}>Each finished task adds 1%. Slide it if you're further along, or to 100% when it's done.</div>
+          <input id="gp" type="range" min={0} max={100} step={1} value={g.pct || 0} onChange={(e) => set('pct', Number(e.target.value))} style={{ accentColor: '#C9531C' }} />
         </>)}
         <div className="row" style={{ marginTop: 6 }}>
           {g.id && <button className="btnl plain" onClick={async () => { await d.deleteGoal(g.id!); say('Goal removed.'); onClose() }}>Remove</button>}

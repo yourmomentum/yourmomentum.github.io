@@ -3,8 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useData } from '../lib/data'
 import { useLobby } from '../lib/realtime'
-import { greetingWord, MON3, today, weekOfMonth } from '../lib/dates'
+import { greetingWord, MON3, weekOfMonth } from '../lib/dates'
 import ScheduleSheet from '../components/ScheduleSheet'
+import GoalsInMotion from '../components/GoalsInMotion'
 import TopThree from '../components/TopThree'
 import Welcome from './Welcome'
 
@@ -26,8 +27,6 @@ function Dashboard({ name }: { name: string }) {
   const nav = useNavigate()
   const [sheet, setSheet] = useState(false)
   const done = Math.min(3, d.todayTasks.filter((t) => t.done_at).length)
-  const ch = d.challenge
-  const loggedToday = d.challengeDays.includes(today())
   const now = new Date()
 
   return (
@@ -49,21 +48,7 @@ function Dashboard({ name }: { name: string }) {
       )}
       <div><h1 className="h" style={{ fontSize: 30 }}>{greetingWord()}{name ? `, ${name}` : ''}.</h1><div className="sub" style={{ fontSize: 15 }}>{d.streak > 1 ? `${d.streak} days running. ` : ''}{CHEER[Math.min(done, 3)]}</div></div>
 
-      {ch && (
-        <section className="hero" style={{ padding: '30px 34px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 24 }}>
-          <span aria-hidden="true" style={{ position: 'absolute', right: 160, top: -90, width: 260, height: 260, borderRadius: '50%', background: 'rgba(255,255,255,.07)' }} />
-          <div style={{ flex: '1 1 420px', display: 'flex', flexDirection: 'column', gap: 12, position: 'relative' }}>
-            <div className="row"><span style={{ fontSize: 12, fontWeight: 800, background: 'rgba(60,20,0,.22)', borderRadius: 99, padding: '6px 12px' }}>Active sprint challenge</span><span style={{ fontSize: 13, fontWeight: 700 }}>{ch.completed_at ? 'Complete!' : `${ch.days_target - d.challengeDays.length} day${ch.days_target - d.challengeDays.length === 1 ? '' : 's'} left`}</span></div>
-            <h2 className="h" style={{ fontSize: 'clamp(26px, 3.4vw, 40px)' }}>{ch.name}</h2>
-            <div style={{ fontSize: 16, fontWeight: 500 }}>{ch.description}</div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', maxWidth: 600, fontSize: 13, fontWeight: 700, marginTop: 4 }}><span>Progress</span><span>{d.challengeDays.length} of {ch.days_target} days complete</span></div>
-            <div style={{ height: 10, maxWidth: 600, background: 'rgba(255,255,255,.28)', borderRadius: 99 }}><div style={{ height: '100%', background: '#FFE3C7', borderRadius: 99, width: `${Math.round((d.challengeDays.length / ch.days_target) * 100)}%`, transition: 'width .5s' }} /></div>
-          </div>
-          {ch.completed_at
-            ? <button className="btnw" style={{ position: 'relative' }} onClick={() => d.startChallenge(ch.days_target < 7 ? 7 : ch.days_target < 14 ? 14 : 30)}>Start a {ch.days_target < 7 ? 7 : ch.days_target < 14 ? 14 : 30}-day sprint</button>
-            : <button className="btnw" style={{ position: 'relative' }} onClick={() => d.logWin()}>{loggedToday ? 'Win logged ✓' : 'Log today\u2019s win +'}</button>}
-        </section>
-      )}
+      <GoalsInMotion />
 
       <div className="grid-main">
         <TopThree />

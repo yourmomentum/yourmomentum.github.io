@@ -7,6 +7,10 @@ import { addDays, parseYmd, startOfWeek, today, ymd } from './dates'
 export type Goal = { id: string; area: string; title: string; pct: number; month_focus: string; week_focus: string; steps: string[]; year: number; archived: boolean; created_at: string }
 export type Task = { id: string; goal_id: string | null; label: string; mins: number; pts: number; day: string; done_at: string | null; created_at: string; status: 'today' | 'later'; source: 'manual' | 'suggested' | 'leftover' | 'bonus' }
 export const TOP = 3
+// Each finished task moves its goal by 1%. Only the person can call a goal 100% done, so tasks stop at 99.
+const TASK_GAIN = 1
+const TASK_GAIN_MAX = 99
+export type GoalGain = { week: number; tasks: number; today: number }
 export type Activity = { id: string; kind: string; what: string; pts: number; meta: Record<string, unknown>; created_at: string }
 export type Challenge = { id: string; name: string; description: string; days_target: number; started_on: string; completed_at: string | null; created_at: string }
 export type RoomSession = { id: string; room_slug: string; room_name: string; intent: string; length_min: number; result: 'done' | 'part' | 'not'; created_at: string }
@@ -21,6 +25,7 @@ type Data = {
   challenge: Challenge | null; challengeDays: string[]
   points: number; streak: number; badges: Badge[]
   week: { tasks: number; sessions: number; points: number }
+  goalGains: Record<string, GoalGain>
   addTask: (label: string, opts?: { goal_id?: string | null; mins?: number; source?: Task['source'] }) => Promise<'today' | 'later' | null>
   swapTask: (t: Task) => Promise<void>
   notToday: (t: Task) => Promise<void>
@@ -57,6 +62,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const { celebrate, say } = useUi()
   const [loading, setLoading] = useState(true)
   const [goals, setGoals] = useState<Goal[]>([])
+  const goalPct = useRef<Record<string, number>>({}) // latest percentages, so quick ticks in a row all count
+  useEffect(() => { goalPct.current = Object.fromEntries(goals.map((g) => [g.id, g.pct])) }, [goals])
   const [tasks, setTasks] = useState<Task[]>([])
   const [activity, setActivity] = useState<Activity[]>([])
   const [sessions, setSessions] = useState<RoomSession[]>([])
@@ -140,6 +147,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
       points: activity.filter((a) => inWeek(a.created_at)).reduce((s, a) => s + a.pts, 0),
     }
   }, [tasks, sessions, activity])
+
+  // How far finished tasks moved each goal this week. The gain is stored on the activity row, so undoing a task takes it back.
+  const goalGains = useMemo(() => {
+    const ws = startOfWeek().getTime()
+    const out: Record<string, GoalGain> = {}
+    activity.forEach((a) => {
+      const id = a.meta?.goal_id, gain = Number(a.meta?.gain) || 0
+      if (a.kind !== 'task' || typeof id !== 'string' || gain <= 0 || new Date(a.created_at).getTime() < ws) return
+      const g = (out[id] ??= { week: 0, tasks: 0, today: 0 })
+      g.week += gain; g.tasks++
+      if (ymd(new Date(a.created_at)) === todayStr) g.today += gain
+    })
+    return out
+  }, [activity, todayStr])
 
   const badges: Badge[] = useMemo(() => {
     const doneTasks = activity.filter((a) => a.kind === 'task').length
@@ -247,30 +268,47 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return true
   }
 
+  const moveGoal = async (id: string, pct: number) => {
+    goalPct.current[id] = pct
+    setGoals((gs) => gs.map((g) => (g.id === id ? { ...g, pct } : g)))
+    await supabase.from('goals').update({ pct }).eq('id', id)
+  }
+  // Removes a task's activity entry, along with the progress it gave its goal.
+  const undoActivity = async (t: Task) => {
+    const row = activity.find((a) => a.kind === 'task' && a.meta?.task_id === t.id)
+    if (!row) return
+    setActivity((a) => a.filter((x) => x.id !== row.id))
+    await supabase.from('activity').delete().eq('id', row.id)
+    const id = row.meta?.goal_id, gain = Number(row.meta?.gain) || 0
+    const now = typeof id === 'string' ? goalPct.current[id] : undefined
+    if (typeof id === 'string' && gain > 0 && now !== undefined && now < 100) await moveGoal(id, Math.max(0, now - gain))
+  }
+
   const toggleTask: Data['toggleTask'] = async (t) => {
     const done = !t.done_at
     const done_at = done ? new Date().toISOString() : null
     setTasks((ts) => ts.map((x) => (x.id === t.id ? { ...x, done_at } : x)))
     await supabase.from('tasks').update({ done_at }).eq('id', t.id)
     if (done) {
-      const { data } = await supabase.from('activity').insert({ kind: 'task', what: t.label, pts: t.pts, meta: { task_id: t.id } }).select().single()
+      const now = t.goal_id ? goalPct.current[t.goal_id] : undefined
+      const gain = now === undefined ? 0 : Math.max(0, Math.min(TASK_GAIN, TASK_GAIN_MAX - now))
+      if (t.goal_id && now !== undefined && gain > 0) await moveGoal(t.goal_id, now + gain)
+      const { data } = await supabase.from('activity').insert({ kind: 'task', what: t.label, pts: t.pts, meta: { task_id: t.id, ...(t.goal_id ? { goal_id: t.goal_id, gain } : {}) } }).select().single()
       if (data) setActivity((a) => [data as Activity, ...a])
       const after = todayTasks.map((x) => (x.id === t.id ? { ...x, done_at } : x))
       const left = after.filter((x) => !x.done_at).length
       if (after.length === TOP && left === 0) celebrate({ tag: `Top ${after.length} complete · +${after.reduce((s, x) => s + x.pts, 0)} pts`, title: 'All done. Today counts.', text: 'Your month just moved forward, and your streak is safe.', btn: 'Keep the momentum' })
-      else say(t.source === 'bonus' ? `Bonus round done! +${t.pts} pts.` : `+${t.pts} pts. Nice one!${left ? ` ${left} to go.` : ''}`)
+      else say(t.source === 'bonus' ? `Bonus round done! +${t.pts} pts.` : `+${t.pts} pts${gain ? `, and your goal moved up ${gain}%` : ''}. Nice one!${left ? ` ${left} to go.` : ''}`)
       await logWin({ auto: true })
     } else {
-      const row = activity.find((a) => a.kind === 'task' && a.meta?.task_id === t.id)
-      if (row) { await supabase.from('activity').delete().eq('id', row.id); setActivity((a) => a.filter((x) => x.id !== row.id)) }
+      await undoActivity(t)
     }
   }
 
   const deleteTask: Data['deleteTask'] = async (t) => {
     setTasks((ts) => ts.filter((x) => x.id !== t.id))
     await supabase.from('tasks').delete().eq('id', t.id)
-    const row = activity.find((a) => a.kind === 'task' && a.meta?.task_id === t.id)
-    if (row) { await supabase.from('activity').delete().eq('id', row.id); setActivity((a) => a.filter((x) => x.id !== row.id)) }
+    await undoActivity(t)
   }
 
   const saveGoal: Data['saveGoal'] = async (g) => {
@@ -337,7 +375,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const saveRoomSession: Data['saveRoomSession'] = async (p) => { await insertRoom(p); await reload(); await logWin({ auto: true }) }
 
   return (
-    <Ctx.Provider value={{ loading, goals, tasks, todayTasks, laterTasks, swapTask, notToday, moveToToday, fillOne, activity, sessions, challenge, challengeDays, points, streak, badges, week, addTask, toggleTask, deleteTask, saveGoal, deleteGoal, logWin, startChallenge, saveRoomSession, reload }}>
+    <Ctx.Provider value={{ loading, goals, tasks, todayTasks, laterTasks, swapTask, notToday, moveToToday, fillOne, activity, sessions, challenge, challengeDays, points, streak, badges, week, goalGains, addTask, toggleTask, deleteTask, saveGoal, deleteGoal, logWin, startChallenge, saveRoomSession, reload }}>
       {children}
     </Ctx.Provider>
   )
