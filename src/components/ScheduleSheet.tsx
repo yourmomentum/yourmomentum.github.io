@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase, appUrl } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useData } from '../lib/data'
 import { copyText, useHoldCelebrations, useUi } from '../lib/ui'
 import { useBackdrop } from '../lib/backdrop'
-import { addDays, DOW3, ymd } from '../lib/dates'
+import { addDays, DOW3, fmtWhen, ymd } from '../lib/dates'
+import { breakFor, LENGTHS, type Sched } from '../lib/rooms'
 
 export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => void; onCreated?: () => void }) {
   const { user, displayName } = useAuth()
@@ -19,6 +20,10 @@ export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => v
   const [len, setLen] = useState(50)
   const [vis, setVis] = useState<'public' | 'invite'>('public')
   const [busy, setBusy] = useState(false)
+  const [mine, setMine] = useState<Sched | null | undefined>(undefined) // a host has one upcoming session at a time
+  const [sure, setSure] = useState(false)
+  const loadMine = useCallback(async () => { const { data } = await supabase.rpc('upcoming_sessions'); setMine(((data as Sched[]) || []).find((s) => s.is_host) ?? null) }, [])
+  useEffect(() => { if (user) loadMine() }, [user, loadMine])
   useHoldCelebrations()
   const backdrop = useBackdrop(onClose)
   const quickDays = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(now, n))
@@ -36,13 +41,38 @@ export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => v
     )
   }
 
+  if (mine === undefined) return null
+
+  const cancelMine = async () => {
+    if (!sure) { setSure(true); return }
+    setBusy(true)
+    const { error } = await supabase.from('scheduled_sessions').delete().eq('id', mine!.id)
+    setBusy(false); setSure(false)
+    if (error) { say('Could not cancel that. Try again?'); return }
+    setMine(null); say('Session cancelled.'); onCreated?.()
+  }
+
+  if (mine) {
+    return (
+      <div className="overlay" {...backdrop}>
+        <div role="dialog" aria-modal="true" aria-label="Your upcoming session" className="card modal">
+          <h2 className="h" style={{ fontSize: 24 }}>You already have one coming up</h2>
+          <div className="my-line">{mine.title}<div className="sub">{fmtWhen(mine.starts_at)} · {mine.duration_min} min + {breakFor(mine.duration_min)} min break · {mine.going} going</div></div>
+          <div className="sub">You can host one session at a time. Once it's finished, you can schedule the next.</div>
+          <button className="btno" onClick={onClose}>Keep it</button>
+          <button className="btnl" onClick={cancelMine} disabled={busy}>{sure ? 'Yes, cancel it for everyone' : 'Cancel this session'}</button>
+        </div>
+      </div>
+    )
+  }
+
   const create = async () => {
     setBusy(true)
     const [y, m, d] = day.split('-').map(Number); const [hh, mm] = time.split(':').map(Number)
     const starts = new Date(y, m - 1, d, hh, mm)
     const { data, error } = await supabase.from('scheduled_sessions').insert({ title: title.trim() || 'Focus session', starts_at: starts.toISOString(), duration_min: len, visibility: vis, host_name: displayName }).select('slug').single()
     setBusy(false)
-    if (error || !data) { say('Could not schedule that. Try again?'); return }
+    if (error || !data) { say('Could not schedule that. Try again?'); loadMine(); return }
     await supabase.rpc('rsvp_session', { p_slug: data.slug, p_going: true })
     const ok = await copyText(appUrl(`s/${data.slug}`))
     say(ok ? 'Session scheduled. Invite link copied.' : 'Session scheduled.')
@@ -67,7 +97,7 @@ export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => v
           <input aria-label="Pick a time" type="time" className="field" style={{ width: 'auto', padding: '7px 10px' }} value={time} onChange={(e) => e.target.value && setTime(e.target.value)} />
         </div>
         <div className="eyebrow">Length</div>
-        <div className="row wrap" style={{ gap: 8 }}>{[25, 50, 90].map((n) => <button key={n} type="button" className={`chip ${n === len ? 'on' : ''}`} onClick={() => setLen(n)}>{n} min</button>)}</div>
+        <div className="col" style={{ gap: 8 }}>{LENGTHS.map((l) => <button key={l.focus} type="button" aria-pressed={l.focus === len} className={`pick row between ${l.focus === len ? 'on' : ''}`} onClick={() => setLen(l.focus)}><span>{l.name}</span><span className="sub" style={{ fontSize: 13 }}>{l.focus} min + {breakFor(l.focus)} min break</span></button>)}</div>
         <div className="eyebrow">Who can join</div>
         <div className="row" style={{ gap: 8 }}>
           <button type="button" className={`chip ${vis === 'public' ? 'on' : ''}`} onClick={() => setVis('public')}>Anyone</button>

@@ -4,25 +4,37 @@ import { supabase, appUrl } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLobby } from '../lib/realtime'
 import { copyText, useUi } from '../lib/ui'
-import { downloadIcs, sessionLive, type Room, type Sched } from '../lib/rooms'
+import { breakFor, downloadIcs, loadRooms, sessionLive, type Room, type Sched } from '../lib/rooms'
+import { elapsed, fetchClocks, minsLeft, phaseOf, serverNow, type Clock } from '../lib/rounds'
 import { fmtWhen } from '../lib/dates'
 import { Calendar, Link as LinkIcon } from '../components/Icons'
+import { Faces, PhasePill, RoundBar } from '../components/RoomBits'
 import ScheduleSheet from '../components/ScheduleSheet'
 
 export default function Rooms() {
   const { user } = useAuth()
-  const { counts } = useLobby()
+  const { counts, people, total } = useLobby()
   const { say } = useUi()
   const nav = useNavigate()
   const [rooms, setRooms] = useState<Room[]>([])
   const [sched, setSched] = useState<Sched[]>([])
   const [sheet, setSheet] = useState(false)
+  const [clocks, setClocks] = useState<Record<string, Clock>>({})
+  const [now, setNow] = useState(serverNow())
 
   const loadSched = useCallback(async () => { const { data } = await supabase.rpc('upcoming_sessions'); setSched((data as Sched[]) || []) }, [])
   useEffect(() => {
-    supabase.from('rooms').select('slug, name, description, rhythm, default_len').order('sort').then(({ data }) => setRooms(data || []))
+    loadRooms().then(setRooms)
     loadSched()
   }, [loadSched, user])
+  // Someone arriving or leaving can start or end a round, so look again when the numbers change.
+  useEffect(() => {
+    const load = () => { if (!document.hidden) fetchClocks().then((c) => { if (c) { setClocks(c); setNow(serverNow()) } }) }
+    load()
+    const poll = setInterval(load, 20000), tick = setInterval(() => setNow(serverNow()), 1000)
+    document.addEventListener('visibilitychange', load)
+    return () => { clearInterval(poll); clearInterval(tick); document.removeEventListener('visibilitychange', load) }
+  }, [total])
 
   const copy = async (path: string) => { const ok = await copyText(appUrl(path)); say(ok ? 'Invite link copied. Friends can join as guests.' : appUrl(path)) }
   const rsvp = async (s: Sched) => {
@@ -35,19 +47,28 @@ export default function Rooms() {
   return (
     <main className="page">
       <div className="page-head">
-        <div><h1 className="h">Co-working</h1><div className="sub" style={{ fontSize: 15 }}>Text-only rooms. Share one line, focus together, check out honestly. No cameras, ever.</div></div>
+        <div><h1 className="h">Co-working</h1><div className="sub" style={{ fontSize: 15 }}>Three rooms, one shared clock in each. Text only, no cameras, ever.</div></div>
         <button className="btno round" onClick={() => setSheet(true)}>+ Schedule a session</button>
       </div>
       <div className="eyebrow">Open rooms</div>
       <div className="grid-cards">
-        {rooms.map((r) => (
-          <article key={r.slug} className="card col" style={{ gap: 12 }}>
-            <div className="row between">{counts[r.slug] ? <span className="live-dot">{counts[r.slug]} live</span> : <span className="pill sm" style={{ background: '#FBF4EC', color: '#6E6054' }}>Quiet right now</span>}<span style={{ fontSize: 12, fontWeight: 700, color: '#8A7B6E' }}>{r.rhythm}</span></div>
-            <h2 className="h" style={{ fontSize: 21 }}>{r.name}</h2>
-            <div className="sub">{r.description}</div>
-            <div className="row" style={{ marginTop: 'auto' }}><Link className="btno grow" to={`/rooms/${r.slug}`}>Join room</Link><button className="btnl" onClick={() => copy(`r/${r.slug}`)}><LinkIcon /> Copy invite</button></div>
-          </article>
-        ))}
+        {rooms.map((r) => {
+          const p = phaseOf(clocks[r.slug] ?? null, now), n = counts[r.slug] || 0, left = minsLeft(p, now)
+          const quiet = p.kind === 'quiet'
+          return (
+            <article key={r.slug} className="card col" style={{ gap: 14 }}>
+              <div className="row between wrap"><h2 className="h" style={{ fontSize: 21 }}>{r.name}</h2><PhasePill phase={p} now={now} /></div>
+              <div className="sub">{r.description}</div>
+              <RoundBar focus={r.focus} brk={r.brk} done={elapsed(r, p, now)} />
+              {quiet ? <div className="sub">Nobody here yet. First one in starts the clock.</div>
+                : <div className="row" style={{ minHeight: 36 }}><Faces names={people[r.slug] || []} /><span className="sub">{p.kind === 'break' ? `Next round in ${left} min` : n ? `${n} focusing` : 'Round in progress'}</span></div>}
+              <div className="row" style={{ marginTop: 'auto' }}>
+                <Link className={`${quiet ? 'btnl' : 'btno'} grow`} to={`/rooms/${r.slug}`}>{quiet ? 'Start a round' : p.kind === 'break' ? 'Join the next round' : `Join for ${left} min`}</Link>
+                <button className="btnl plain" onClick={() => copy(`r/${r.slug}`)} aria-label={`Copy invite link for ${r.name}`} title="Copy invite link"><LinkIcon /></button>
+              </div>
+            </article>
+          )
+        })}
       </div>
       <div className="eyebrow">Scheduled</div>
       <div className="card" style={{ padding: '8px 22px' }}>
@@ -58,7 +79,7 @@ export default function Rooms() {
             <div key={s.id} className="row wrap between" style={{ padding: '14px 0', borderBottom: '1px solid #F3E6D9' }}>
               <div style={{ minWidth: 200 }}>
                 <div style={{ fontSize: 16, fontWeight: 700 }}>{s.title} {live && <span className="live-dot" style={{ marginLeft: 6 }}>{counts[`s-${s.slug}`] || 0} live</span>}</div>
-                <div className="sub" style={{ fontSize: 13 }}>{fmtWhen(s.starts_at)} · {s.duration_min} min · {s.visibility === 'public' ? 'Public' : 'Invite only'} · {s.going} going{s.host_name ? ` · hosted by ${s.is_host ? 'you' : s.host_name}` : ''}</div>
+                <div className="sub" style={{ fontSize: 13 }}>{fmtWhen(s.starts_at)} · {s.duration_min} min + {breakFor(s.duration_min)} min break · {s.visibility === 'public' ? 'Public' : 'Invite only'} · {s.going} going{s.host_name ? ` · hosted by ${s.is_host ? 'you' : s.host_name}` : ''}</div>
               </div>
               <div className="row wrap" style={{ gap: 6 }}>
                 {live && <Link className="pill dark" to={`/rooms/s-${s.slug}`}>Join now</Link>}
