@@ -44,7 +44,8 @@ type Data = {
   moveToToday: (t: Task) => Promise<boolean>
   fillOne: (source?: Task['source']) => Promise<boolean>
   toggleTask: (t: Task) => Promise<void>
-  deleteTask: (t: Task) => Promise<void>
+  editTask: (t: Task, label: string) => Promise<boolean>
+  deleteTask: (t: Task) => Promise<void> // offers an undo
   saveGoal: (g: Partial<Goal> & { title: string }) => Promise<'active' | 'someday' | null>
   finishGoal: (id: string, onNext?: () => void) => Promise<void> // onNext runs when they close the celebration
   reopenGoal: (id: string) => Promise<boolean>
@@ -154,6 +155,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   // Unfinished tasks of a Someday or finished goal wait with it, and come back if the goal does.
   const waiting = useMemo(() => { const ids = new Set([...somedayGoals, ...achievedGoals].map((g) => g.id)); return (t: Task) => !t.done_at && !!t.goal_id && ids.has(t.goal_id) }, [somedayGoals, achievedGoals])
   const todayTasks = useMemo(() => tasks.filter((t) => t.day === todayStr && t.status === 'today' && !waiting(t)), [tasks, todayStr, waiting])
+  const latestToday = useRef<Task[]>([]) // for an undo that runs later
+  useEffect(() => { latestToday.current = todayTasks }, [todayTasks])
   const laterTasks = useMemo(() => tasks.filter((t) => t.status === 'later' && !t.done_at && !waiting(t)), [tasks, waiting])
 
   // Next slices to suggest: unfinished slices, one goal at a time (round-robin), skipping anything already on today's list.
@@ -343,10 +346,48 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  // Suggested tasks are a goal's slices, matched by their text. A slice has to change with its task, or the old one would be suggested again.
+  const sliceOf = (t: Task) => latest.current.find((g) => g.id === t.goal_id)?.steps.indexOf(t.label) ?? -1
+  const saveSteps = async (goalId: string, change: (steps: string[]) => string[]) => {
+    const goal = latest.current.find((g) => g.id === goalId)
+    if (!goal) return
+    const steps = change(goal.steps)
+    latest.current = latest.current.map((g) => (g.id === goalId ? { ...g, steps } : g)) // so quick edits in a row all count
+    setGoals((gs) => gs.map((g) => (g.id === goalId ? { ...g, steps } : g)))
+    await supabase.from('goals').update({ steps }).eq('id', goalId)
+  }
+
+  const editTask: Data['editTask'] = async (t, text) => {
+    const label = text.trim()
+    if (!label || label === t.label) return true
+    const isSlice = sliceOf(t) >= 0
+    // Words that aren't one of the goal's slices are their own, so Swap keeps them on the Later shelf.
+    const source = isSlice ? t.source : 'manual'
+    const { error } = await supabase.from('tasks').update({ label, source }).eq('id', t.id)
+    if (error) { say('Could not save that. Try again?'); return false }
+    setTasks((ts) => ts.map((x) => (x.id === t.id ? { ...x, label, source } : x)))
+    if (isSlice) await saveSteps(t.goal_id!, (steps) => [...new Set(steps.map((s) => (s === t.label ? label : s)))])
+    return true
+  }
+
   const deleteTask: Data['deleteTask'] = async (t) => {
     setTasks((ts) => ts.filter((x) => x.id !== t.id))
-    await supabase.from('tasks').delete().eq('id', t.id)
+    const putBack = (row = t) => setTasks((ts) => (ts.some((x) => x.id === t.id) ? ts : [...ts, row].sort((a, b) => a.created_at.localeCompare(b.created_at))))
+    const { error } = await supabase.from('tasks').delete().eq('id', t.id)
+    if (error) { putBack(); say('Could not delete that. Try again?'); return }
     await undoActivity(t)
+    const at = t.done_at ? -1 : sliceOf(t)
+    if (at >= 0) await saveSteps(t.goal_id!, (steps) => steps.filter((s) => s !== t.label))
+    say(at >= 0 ? 'Deleted, and taken off your goal\u2019s slices.' : 'Deleted.', t.done_at ? undefined : { label: 'Undo', run: async () => {
+      // If its place was filled in the meantime, it waits on the Later shelf: today never goes over three.
+      const full = t.status === 'today' && t.source !== 'bonus' && latestToday.current.length >= TOP
+      const row: Task = full ? { ...t, status: 'later' } : t
+      const back = await supabase.from('tasks').insert(row)
+      if (back.error) { say('Could not bring that back. Try again?'); return }
+      putBack(row)
+      if (full) say('Your Top 3 is full, so it\u2019s waiting on your Later shelf.')
+      if (at >= 0) await saveSteps(t.goal_id!, (steps) => (steps.includes(t.label) ? steps : [...steps.slice(0, at), t.label, ...steps.slice(at)]))
+    } })
   }
 
   const saveGoal: Data['saveGoal'] = async (g) => {
@@ -539,7 +580,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Ctx.Provider value={{ loading, goals, activeGoals, achievedGoals, finishGoal, reopenGoal, reachMilestone, nameMilestone, taskCount, somedayGoals, activeCount, goalsFull, tasks, todayTasks, laterTasks, swapTask, notToday, moveToToday, fillOne, activity, sessions, challenge, challengeDays, points, streak, badges, awardBadge, checkBadges, week, goalGains, addTask, toggleTask, deleteTask, saveGoal, parkGoal, startGoal, deleteGoal, logWin, startChallenge, saveRoomSession, reload }}>
+    <Ctx.Provider value={{ loading, goals, activeGoals, achievedGoals, finishGoal, reopenGoal, reachMilestone, nameMilestone, taskCount, somedayGoals, activeCount, goalsFull, tasks, todayTasks, laterTasks, swapTask, notToday, moveToToday, fillOne, activity, sessions, challenge, challengeDays, points, streak, badges, awardBadge, checkBadges, week, goalGains, addTask, toggleTask, editTask, deleteTask, saveGoal, parkGoal, startGoal, deleteGoal, logWin, startChallenge, saveRoomSession, reload }}>
       {children}
     </Ctx.Provider>
   )
