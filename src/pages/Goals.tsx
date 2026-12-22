@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { suggestPlan } from '../lib/suggest'
 import { MAX_ACTIVE, useData, type Goal } from '../lib/data'
 import { useUi } from '../lib/ui'
+import { useBackdrop } from '../lib/backdrop'
 import RequireLogin from '../components/RequireLogin'
 import AchievedList from '../components/AchievedList'
 import { Check } from '../components/Icons'
@@ -95,23 +96,42 @@ function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => voi
   const { say } = useUi()
   const [g, setG] = useState(goal)
   const [variant, setVariant] = useState(0)
-  const touched = useRef(!!goal.id) // once the person edits the plan by hand, stop auto-filling
+  const [before, setBefore] = useState<Partial<Goal> | null>(null) // the plan as it was before "Suggest", for Undo
+  const mine = useRef(new Set<string>()) // parts of the plan typed or picked by hand; suggestions never replace these
   const set = <K extends keyof Goal>(k: K, v: Goal[K]) => setG((x) => ({ ...x, [k]: v }))
-  const edit = <K extends keyof Goal>(k: K, v: Goal[K]) => { touched.current = true; set(k, v) }
+  const mark = (part: string, v: string) => { if (v.trim()) mine.current.add(part); else mine.current.delete(part) }
+  const edit = (k: 'area' | 'month_focus' | 'week_focus', v: string) => { mark(k, v); set(k, v) }
   const steps = g.steps || []
-  const apply = (v: number) => {
+  const editStep = (i: number, v: string) => { mark(`step${i}`, v); set('steps', steps.map((x, j) => (j === i ? v : x))) }
+  // Fills in a plan around whatever they wrote themselves.
+  const fill = (p: Partial<Goal>) => {
+    const kept = new Set(mine.current)
+    setG((x) => {
+      const old = x.steps || [], next = p.steps || []
+      return {
+        ...x,
+        area: kept.has('area') ? x.area : p.area,
+        month_focus: kept.has('month_focus') ? x.month_focus : p.month_focus,
+        week_focus: kept.has('week_focus') ? x.week_focus : p.week_focus,
+        steps: Array.from({ length: Math.max(old.length, next.length) }, (_, i) => (kept.has(`step${i}`) ? old[i] : next[i] ?? old[i])),
+      }
+    })
+  }
+  const suggest = (v: number) => {
     const t = (g.title || '').trim(); if (t.length < 3) return
     const p = suggestPlan(t, v)
-    setG((x) => ({ ...x, area: p.area, month_focus: p.month, week_focus: p.week, steps: p.steps }))
+    fill({ area: p.area, month_focus: p.month, week_focus: p.week, steps: p.steps })
   }
   // Suggest a plan as they type the goal (new goals only, until they edit the plan).
   useEffect(() => {
-    if (touched.current) return
-    const id = setTimeout(() => apply(0), 500)
+    if (goal.id) return
+    const id = setTimeout(() => { if (mine.current.size === 0) { suggest(variant); setBefore(null) } }, 500)
     return () => clearTimeout(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g.title])
-  const again = () => { const v = variant + 1; setVariant(v); touched.current = false; apply(v); say('Here’s another idea. Edit anything you like.') }
+  const again = () => { const v = variant + 1; setVariant(v); setBefore(g); suggest(v); say('Here’s another idea. Anything you typed yourself stays.') }
+  const undo = () => { if (before) fill(before); setBefore(null) }
+  const backdrop = useBackdrop(() => { if (g === goal) onClose(); else say('Your changes are still here. Save or cancel to close.') })
   const save = async () => {
     const title = (g.title || '').trim(); if (!title) { say('Give your goal a name first.'); return }
     const where = await d.saveGoal({ ...g, title, steps: steps.map((s) => s.trim()).filter(Boolean) })
@@ -119,7 +139,7 @@ function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => voi
     say(g.id ? 'Goal updated.' : where === 'someday' ? 'Saved to your Someday list.' : 'Goal added. Try the 20-min slice helper on it.'); onClose()
   }
   return (
-    <div className="overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="overlay" {...backdrop}>
       <div role="dialog" aria-modal="true" aria-label={g.id ? 'Edit goal' : 'Add a goal'} className="card modal">
         <h2 className="h" style={{ fontSize: 24 }}>{g.id ? 'Edit goal' : 'Add a yearly goal'}</h2>
         <label htmlFor="gt" className="sub">What do you want to be true by the end of the year?</label>
@@ -135,7 +155,10 @@ function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => voi
         {(g.title || '').trim().length >= 3 && (
           <div className="row wrap between" style={{ background: '#FFF6EE', border: '1px solid #F6D2B6', borderRadius: 14, padding: '10px 14px', gap: 8 }}>
             <span style={{ fontSize: 13, fontWeight: 700, color: '#8F3712' }}>{g.id ? 'Want fresh ideas for this goal?' : 'We’ve suggested a plan below. Tweak anything.'}</span>
-            <button type="button" className="pill" onClick={again}>✨ {g.id ? 'Suggest a plan' : 'Suggest again'}</button>
+            <div className="row" style={{ gap: 12 }}>
+              {before && <button type="button" className="btn-link" onClick={undo}>Undo</button>}
+              <button type="button" className="pill" onClick={again}>✨ {g.id ? 'Suggest a plan' : 'Suggest again'}</button>
+            </div>
           </div>
         )}
         <div className="eyebrow">Area</div>
@@ -145,7 +168,7 @@ function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => voi
         <label htmlFor="gw" className="sub">This week's focus</label>
         <input id="gw" className="field" value={g.week_focus || ''} onChange={(e) => edit('week_focus', e.target.value)} placeholder="e.g. Review recurring subscriptions" maxLength={200} />
         <div className="sub">20-minute slices (small steps you could do today)</div>
-        {steps.map((s, i) => <input key={i} aria-label={`Slice ${i + 1}`} className="field" value={s} onChange={(e) => edit('steps', steps.map((x, j) => (j === i ? e.target.value : x)))} placeholder={['e.g. Export last month of transactions', 'e.g. Cancel one unused subscription', 'e.g. Set up a savings transfer'][i] || 'Another small step'} maxLength={200} />)}
+        {steps.map((s, i) => <input key={i} aria-label={`Slice ${i + 1}`} className="field" value={s} onChange={(e) => editStep(i, e.target.value)} placeholder={['e.g. Export last month of transactions', 'e.g. Cancel one unused subscription', 'e.g. Set up a savings transfer'][i] || 'Another small step'} maxLength={200} />)}
         <button type="button" className="btn-link" style={{ alignSelf: 'flex-start' }} onClick={() => set('steps', [...steps, ''])}>+ Add another slice</button>
         {g.id && !g.someday && (<>
           <label htmlFor="gp" className="sub">Progress: <b>{g.pct}%</b></label>
