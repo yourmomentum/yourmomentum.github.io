@@ -1,10 +1,12 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useBackdrop } from '../lib/backdrop'
 
-/** A pop-up with a close button: centred on the web, a sheet from the bottom on a phone. */
-export default function Modal({ label, head, onClose, children }: { label: string; head: ReactNode; onClose: () => void; children: ReactNode }) {
+/** A pop-up with a close button: centred on the web, a sheet from the bottom on a phone.
+ *  onOutside replaces closing on Escape or a press outside, for forms that hold unsaved typing. */
+export default function Modal({ label, head, onClose, onOutside = onClose, children }: { label: string; head: ReactNode; onClose: () => void; onOutside?: () => void; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
-  const close = useRef(onClose)
-  useEffect(() => { close.current = onClose })
+  const close = useRef(onOutside)
+  useEffect(() => { close.current = onOutside })
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     box.current?.focus()
@@ -12,8 +14,9 @@ export default function Modal({ label, head, onClose, children }: { label: strin
     document.addEventListener('keydown', onKey)
     return () => { document.removeEventListener('keydown', onKey); before?.focus() }
   }, [])
+  const backdrop = useBackdrop(onOutside)
   return (
-    <div className="overlay sheet" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="overlay sheet" {...backdrop}>
       <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="card modal" style={{ gap: 14, outline: 'none' }}>
         <div className="row between" style={{ alignItems: 'flex-start' }}>
           <div style={{ minWidth: 0 }}>{head}</div>
