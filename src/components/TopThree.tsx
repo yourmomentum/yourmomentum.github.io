@@ -1,16 +1,45 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { TOP, useData, type Task } from '../lib/data'
-import { useUi } from '../lib/ui'
+import { useHoldCelebrations, useUi } from '../lib/ui'
 import { Check, Plus, Trash } from './Icons'
 
 const SRC: Record<Task['source'], string> = { manual: '', suggested: 'Suggested', leftover: 'From yesterday', bonus: 'Bonus' }
+
+function EditTask({ task, onClose }: { task: Task; onClose: () => void }) {
+  const d = useData()
+  useHoldCelebrations()
+  const [text, setText] = useState(task.label)
+  const [busy, setBusy] = useState(false)
+  const save = async () => {
+    if (busy || !text.trim()) return
+    setBusy(true)
+    if (await d.editTask(task, text)) onClose()
+    else setBusy(false)
+  }
+  return (
+    <form className="task col" style={{ alignItems: 'stretch', gap: 10 }} onSubmit={(e) => { e.preventDefault(); save() }}>
+      <textarea className="field" rows={1} aria-label="Task text" value={text} maxLength={300} autoFocus
+        onFocus={(e) => e.target.setSelectionRange(text.length, text.length)}
+        onChange={(e) => setText(e.target.value.replace(/\n/g, ' '))}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') onClose()
+          if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); save() }
+        }} />
+      <span className="row" style={{ gap: 8 }}>
+        <button className="btno" disabled={busy || !text.trim()}>Save</button>
+        <button type="button" className="btnl plain" onClick={onClose}>Cancel</button>
+      </span>
+    </form>
+  )
+}
 
 export default function TopThree() {
   const d = useData()
   const { say } = useUi()
   const [draft, setDraft] = useState('')
   const [asking, setAsking] = useState<string | null>(null) // task text waiting for "which goal?"
+  const [editing, setEditing] = useState<string | null>(null) // id of the task being reworded
   const [bonusMode, setBonusMode] = useState(false)
   const [showLater, setShowLater] = useState(false)
   const list = d.todayTasks
@@ -81,6 +110,7 @@ export default function TopThree() {
       </div>
 
       {list.map((t) => {
+        if (editing === t.id && !t.done_at) return <EditTask key={t.id} task={t} onClose={() => setEditing(null)} />
         const goal = d.goals.find((g) => g.id === t.goal_id)
         return (
           <div key={t.id} className={`task ${t.done_at ? 'done' : ''}`} style={{ alignItems: 'flex-start' }}>
@@ -93,9 +123,11 @@ export default function TopThree() {
                 {SRC[t.source] && !t.done_at && <span style={{ fontSize: 11, fontWeight: 800, color: '#8A7B6E', textTransform: 'uppercase', letterSpacing: '.06em' }}>{SRC[t.source]}</span>}
               </span>
               {!t.done_at && (
-                <span className="row" style={{ gap: 14 }}>
+                <span className="row wrap task-actions">
                   <button className="btn-link" style={{ fontSize: 13, minHeight: 30 }} onClick={() => d.swapTask(t)} aria-label={`Swap "${t.label}" for another slice`}>⇄ Swap</button>
                   <button className="btn-link" style={{ fontSize: 13, minHeight: 30, color: '#6E6054' }} onClick={() => d.notToday(t)} aria-label={`Move "${t.label}" to tomorrow`}>Not today</button>
+                  <button className="btn-link" style={{ fontSize: 13, minHeight: 30, color: '#6E6054' }} onClick={() => setEditing(t.id)} aria-label={`Edit "${t.label}"`}>Edit</button>
+                  <button className="btn-link" style={{ fontSize: 13, minHeight: 30, color: '#6E6054' }} onClick={() => d.deleteTask(t)} aria-label={`Delete "${t.label}"`}>Delete</button>
                 </span>
               )}
             </span>

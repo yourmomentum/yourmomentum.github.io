@@ -2,7 +2,8 @@ import { GoalMedal } from '../components/Icons'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 
 export type Celebration = { tag: string; title: string; text: string; btn?: string; stats?: [string, string | number][]; onBtn?: () => void; medal?: 'gold'; undo?: { label: string; run: () => void }; view?: (close: () => void) => ReactNode } // view replaces the standard card
-type UiCtx = { say: (m: string) => void; celebrate: (c: Celebration) => void; celebrating: boolean; hold: () => () => void }
+type ToastAction = { label: string; run: () => void }
+type UiCtx = { say: (m: string, action?: ToastAction) => void; celebrate: (c: Celebration) => void; celebrating: boolean; hold: () => () => void }
 const Ctx = createContext<UiCtx>({ say: () => {}, celebrate: () => {}, celebrating: false, hold: () => () => {} })
 export const useUi = () => useContext(Ctx)
 /** While a form using this is open, celebrations wait, so a full-screen one can't cover what someone is typing. */
@@ -11,13 +12,14 @@ export function useHoldCelebrations() { const { hold } = useUi(); useEffect(() =
 const CC = ['#E2621F', '#F6B37E', '#FFD27A', '#C24E18', '#F59A5C', '#FFFFFF']
 
 export function UiProvider({ children }: { children: ReactNode }) {
-  const [toast, setToast] = useState('')
+  const [toast, setToast] = useState<{ text: string; action?: ToastAction } | null>(null)
   const [queue, setQueue] = useState<Celebration[]>([])
   const [holds, setHolds] = useState(0)
   const hold = useCallback(() => { setHolds((n) => n + 1); return () => setHolds((n) => n - 1) }, [])
   const t = useRef<number | undefined>(undefined)
-  const say = useCallback((m: string) => {
-    setToast(m); window.clearTimeout(t.current); t.current = window.setTimeout(() => setToast(''), 2800)
+  const say = useCallback((m: string, action?: ToastAction) => {
+    // A toast with something to tap stays up longer.
+    setToast({ text: m, action }); window.clearTimeout(t.current); t.current = window.setTimeout(() => setToast(null), action ? 7000 : 2800)
   }, [])
   const celebrate = useCallback((c: Celebration) => setQueue((q) => [...q, c]), [])
   const cel = holds > 0 ? undefined : queue[0]
@@ -26,7 +28,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={{ say, celebrate, celebrating: queue.length > 0, hold }}>
       {children}
-      {toast && <div role="status" className="toast">{toast}</div>}
+      {toast && <div role="status" className="toast">{toast.text}{toast.action && <button onClick={() => { const { run } = toast.action!; setToast(null); run() }}>{toast.action.label}</button>}</div>}
       {cel?.view?.(close)}
       {cel && !cel.view && (
         <div className="overlay" style={{ zIndex: 50, background: 'rgba(42,29,20,.55)', overflow: 'hidden' }} onClick={(e) => { if (e.target === e.currentTarget) setQueue((q) => q.slice(1)) }}>
