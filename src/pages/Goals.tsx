@@ -5,7 +5,7 @@ import { useUi } from '../lib/ui'
 import RequireLogin from '../components/RequireLogin'
 import SomedayList from '../components/SomedayList'
 
-const AREAS = ['Career', 'Health', 'Finance', 'Learning', 'Creative', 'Wellbeing', 'Relationships', 'Home', 'Life']
+const AREAS = ['Career', 'Health', 'Finance', 'Learning', 'Creative', 'Wellbeing', 'Spirituality', 'Relationships', 'Home', 'Life']
 type View = 'Yearly' | 'Monthly' | 'Micro-tasks'
 
 export default function Goals() { return <RequireLogin what="goals"><GoalsInner /></RequireLogin> }

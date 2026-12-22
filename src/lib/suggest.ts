@@ -9,6 +9,11 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const per = (n: number, months: number) => Math.max(1, Math.ceil(n / Math.max(1, months)))
 
 const RULES: Rule[] = [
+  // First, so "Read the Bible" lands here and not under Learning.
+  { area: 'Spirituality', match: /\b(spiritual\w*|pray|prays|prayers?|praying|faith|worship|bible|scriptures?|qur.?an|koran|torah|gita|devotionals?|church|mosque|synagogue|temple|gurdwara|ramadan|pilgrimage|hajj|umrah)\b/i, plans: () => [
+    { month: 'Set aside 15 quiet minutes for your practice on most days', week: 'Make time for it on 4 days', steps: ['Choose a time and a quiet place for your practice', 'Spend 15 minutes in prayer, reading or reflection', 'Write down one thing you\u2019re grateful for and why'] },
+    { month: 'Go deeper: follow one text, teaching or practice all month', week: 'Three sessions, with a short note after each', steps: ['Pick the text, teaching or practice to follow', 'Read or listen for 20 minutes and note what stood out', 'Find a gathering or person to share it with'] },
+  ] },
   { area: 'Health', match: /\b(marathon|half[- ]?marathon|10k|5k|run|running|jog)\b/i, plans: (c) => [
     { month: /half/i.test(c.goal) ? 'Run 3 times a week, building the long run to 8 km' : /marathon/i.test(c.goal) ? 'Run 4 times a week, building the long run by 10% a week' : 'Run 3 times a week, mixing easy runs and one longer run', week: '3 runs, one of them your long run', steps: ['Pick a training plan that ends on race day', 'Book this week\u2019s runs into your calendar', 'Lay out your running kit for tomorrow'] },
     { month: 'Build the habit: 12 runs this month, no matter how short', week: 'Two easy runs and one longer one', steps: ['Do a 20-minute easy run or walk-jog', 'Find a race to enter and save the date', 'Check your shoes and order new ones if worn'] },
