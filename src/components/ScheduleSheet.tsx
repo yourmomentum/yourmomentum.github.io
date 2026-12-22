@@ -4,6 +4,7 @@ import { supabase, appUrl } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useData } from '../lib/data'
 import { copyText, useUi } from '../lib/ui'
+import { useBackdrop } from '../lib/backdrop'
 import { addDays, DOW3, ymd } from '../lib/dates'
 
 export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => void; onCreated?: () => void }) {
@@ -18,11 +19,12 @@ export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => v
   const [len, setLen] = useState(50)
   const [vis, setVis] = useState<'public' | 'invite'>('public')
   const [busy, setBusy] = useState(false)
+  const backdrop = useBackdrop(onClose)
   const quickDays = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(now, n))
 
   if (!user) {
     return (
-      <div className="overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="overlay" {...backdrop}>
         <div role="dialog" aria-modal="true" aria-label="Log in to schedule" className="card modal" style={{ textAlign: 'center' }}>
           <h2 className="h" style={{ fontSize: 24 }}>Log in to host a session</h2>
           <div className="sub">Hosting needs an account so people know who invited them. Joining stays open to everyone.</div>
@@ -48,7 +50,7 @@ export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => v
   }
 
   return (
-    <div className="overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="overlay" {...backdrop}>
       <div role="dialog" aria-modal="true" aria-label="Schedule a session" className="card modal">
         <h2 className="h" style={{ fontSize: 24 }}>Schedule a session</h2>
         <label htmlFor="st" className="sub">Session name</label>
