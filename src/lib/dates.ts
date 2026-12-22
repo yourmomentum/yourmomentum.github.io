@@ -15,3 +15,10 @@ export function fmtWhen(iso: string) {
   return `${t} · ${fmtTime(d)}`
 }
 export function greetingWord() { const h = new Date().getHours(); return h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening' }
+/** How long something took, in the largest unit that still says something: "5 days", "6 weeks", "10 months". */
+export function took(from: Date, to: Date) {
+  const months = (to.getFullYear() - from.getFullYear()) * 12 + to.getMonth() - from.getMonth() - (to.getDate() < from.getDate() ? 1 : 0)
+  if (months >= 2) return `${months} months`
+  const days = Math.max(1, Math.round((to.getTime() - from.getTime()) / 864e5))
+  return days >= 14 ? `${Math.floor(days / 7)} weeks` : `${days} day${days === 1 ? '' : 's'}`
+}

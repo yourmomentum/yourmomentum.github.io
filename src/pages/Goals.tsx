@@ -3,7 +3,10 @@ import { suggestPlan } from '../lib/suggest'
 import { MAX_ACTIVE, useData, type Goal } from '../lib/data'
 import { useUi } from '../lib/ui'
 import RequireLogin from '../components/RequireLogin'
+import AchievedList from '../components/AchievedList'
+import { Check } from '../components/Icons'
 import SomedayList from '../components/SomedayList'
+import WhatNext from '../components/WhatNext'
 
 const AREAS = ['Career', 'Health', 'Finance', 'Learning', 'Creative', 'Wellbeing', 'Spirituality', 'Relationships', 'Home', 'Life']
 type View = 'Yearly' | 'Monthly' | 'Micro-tasks'
@@ -16,6 +19,9 @@ function GoalsInner() {
   const [view, setView] = useState<View>('Yearly')
   const [sliced, setSliced] = useState<Record<string, boolean>>({})
   const [editing, setEditing] = useState<Partial<Goal> | null>(null)
+  const [next, setNext] = useState(false)
+  const [finishing, setFinishing] = useState<string | null>(null)
+  const finish = async (g: Goal) => { setFinishing(g.id); await d.finishGoal(g.id, () => setNext(true)); setFinishing(null) }
 
   const blank = (): Partial<Goal> => ({ area: 'Career', title: '', pct: 0, month_focus: '', week_focus: '', steps: ['', '', ''], someday: d.goalsFull })
   const edit = (g: Goal) => setEditing({ ...g, steps: [...g.steps, '', '', ''].slice(0, Math.max(3, g.steps.length + 1)) })
@@ -37,8 +43,14 @@ function GoalsInner() {
           <button className="btno" onClick={() => setEditing(blank())}>Add my first goal</button>
         </div>
       )}
+      {!d.loading && d.activeCount === 0 && d.goals.length + d.somedayGoals.length > 0 && (
+        <div className="card empty" style={{ padding: 32 }}>
+          <h2 className="h" style={{ fontSize: 22, color: '#2A1D14' }}>No active goals right now.</h2>
+          <p>Enjoy the space, or start something new whenever you’re ready.</p>
+        </div>
+      )}
       <div className="grid-cards">
-        {d.goals.map((g) => {
+        {d.activeGoals.map((g) => {
           const steps = g.steps.filter(Boolean)
           const lvl = view === 'Yearly' ? ['This month\u2019s focus', g.month_focus || 'Not set yet. Tap Edit.'] : view === 'Monthly' ? ['This week\u2019s focus', g.week_focus || 'Not set yet. Tap Edit.'] : ['Next 20-minute slice', steps.find((s) => !addedToday(g, s)) || steps[0] || 'Add slices with Edit.']
           const open = sliced[g.id] || view === 'Micro-tasks'
@@ -65,12 +77,14 @@ function GoalsInner() {
                 {view !== 'Micro-tasks' && <button className="btnl grow" onClick={() => setSliced((x) => ({ ...x, [g.id]: !x[g.id] }))}>{sliced[g.id] ? 'Hide slices' : '20-min slice helper'}</button>}
                 <button className="btnl plain" onClick={() => edit(g)}>Edit</button>
               </div>
-              {g.pct < 100 && <button className="btn-link" style={{ alignSelf: 'flex-start', fontSize: 13, color: '#6E6054' }} aria-label={`Move "${g.title}" to Someday`} onClick={async () => { if (await d.parkGoal(g.id)) say('Moved to Someday. Its progress is safe.') }}>Move to Someday</button>}
+              <button className="btnl btn-done" disabled={finishing === g.id} aria-label={`Mark "${g.title}" as complete`} onClick={() => finish(g)}><Check size={16} color="currentColor" />Mark as complete</button>
+              <button className="btn-link quiet" style={{ alignSelf: 'flex-start', margin: '-6px 0' }} aria-label={`Move "${g.title}" to Someday`} onClick={async () => { if (await d.parkGoal(g.id)) say('Moved to Someday. Its progress is safe.') }}>Move to Someday</button>
             </article>
           )
         })}
       </div>
-      <SomedayList onEdit={edit} />
+      <div className="goal-lists"><SomedayList onEdit={edit} /><AchievedList /></div>
+      {next && <WhatNext onClose={() => setNext(false)} />}
       {editing && <GoalEditor goal={editing} onClose={() => setEditing(null)} />}
     </main>
   )
@@ -102,7 +116,6 @@ function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => voi
     const title = (g.title || '').trim(); if (!title) { say('Give your goal a name first.'); return }
     const where = await d.saveGoal({ ...g, title, steps: steps.map((s) => s.trim()).filter(Boolean) })
     if (!where) { say('Could not save that goal. Try again?'); return }
-    if (where === 'full') { say(`You already have ${MAX_ACTIVE} active goals. Move one to Someday to reopen this.`); return }
     say(g.id ? 'Goal updated.' : where === 'someday' ? 'Saved to your Someday list.' : 'Goal added. Try the 20-min slice helper on it.'); onClose()
   }
   return (
@@ -136,8 +149,8 @@ function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => voi
         <button type="button" className="btn-link" style={{ alignSelf: 'flex-start' }} onClick={() => set('steps', [...steps, ''])}>+ Add another slice</button>
         {g.id && !g.someday && (<>
           <label htmlFor="gp" className="sub">Progress: <b>{g.pct}%</b></label>
-          <div className="sub" style={{ fontSize: 13 }}>Each finished task adds 1%. Slide it if you're further along, or to 100% when it's done.</div>
-          <input id="gp" type="range" min={0} max={100} step={1} value={g.pct || 0} onChange={(e) => set('pct', Number(e.target.value))} style={{ accentColor: '#C9531C' }} />
+          <div className="sub" style={{ fontSize: 13 }}>Each finished task adds 1%. Slide it if you're further along. When it's done, use Mark as complete.</div>
+          <input id="gp" type="range" min={0} max={99} step={1} value={g.pct || 0} onChange={(e) => set('pct', Number(e.target.value))} style={{ accentColor: '#C9531C' }} />
         </>)}
         <div className="row" style={{ marginTop: 6 }}>
           {g.id && <button className="btnl plain" onClick={async () => { await d.deleteGoal(g.id!); say('Goal removed.'); onClose() }}>Remove</button>}

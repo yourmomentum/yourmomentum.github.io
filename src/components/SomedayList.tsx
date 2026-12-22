@@ -1,56 +1,71 @@
 import { useState } from 'react'
 import { MAX_ACTIVE, useData, type Goal } from '../lib/data'
 import { useUi } from '../lib/ui'
+import { Chevron } from './Icons'
+import Modal from './Modal'
 
-/** Goals saved for later. Starting one when the active list is full asks which goal should swap places with it. */
+/** Goals saved for later, one slim row each. Details and actions are in the pop-up. */
 export default function SomedayList({ onEdit }: { onEdit: (g: Goal) => void }) {
   const d = useData()
-  const { say } = useUi()
-  const [swapping, setSwapping] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [openId, setOpenId] = useState<string | null>(null)
   if (d.loading || d.somedayGoals.length === 0) return null
-
   const room = MAX_ACTIVE - d.activeCount
+  const open = d.somedayGoals.find((g) => g.id === openId)
+
+  return (
+    <section className="card goal-list" aria-labelledby="someday-h">
+      <div className="goal-list-head"><h2 id="someday-h" className="h">Someday</h2><span>{room > 0 ? `Room to start ${room}` : 'Saved for later'}</span></div>
+      {d.somedayGoals.map((g) => (
+        <button key={g.id} className="goal-row" aria-haspopup="dialog" onClick={() => setOpenId(g.id)}>
+          <b>{g.title}</b><span>{g.area}</span><Chevron />
+        </button>
+      ))}
+      {open && <SomedayDetail goal={open} room={room} onClose={() => setOpenId(null)} onEdit={() => { setOpenId(null); onEdit(open) }} />}
+    </section>
+  )
+}
+
+/** Starting a goal when the active list is full asks which goal should swap places with it. */
+function SomedayDetail({ goal: g, room, onClose, onEdit }: { goal: Goal; room: number; onClose: () => void; onEdit: () => void }) {
+  const d = useData()
+  const { say } = useUi()
+  const [swapping, setSwapping] = useState(false)
+  const [busy, setBusy] = useState(false)
   // Someone who had more than the limit before it existed needs to move some goals out, not swap one for one.
   const over = room < 0
-  const start = async (g: Goal, park?: Goal) => {
+  const start = async (park?: Goal) => {
     setBusy(true)
     const ok = await d.startGoal(g.id, park?.id)
     setBusy(false)
     if (!ok) return
-    setSwapping(null)
     say(park ? 'Swapped. The other goal is safe on your Someday list.' : 'Started. It\u2019s with your active goals now.')
+    onClose()
   }
+  const status = over ? `To start this one, get down to ${MAX_ACTIVE - 1} active goals first.`
+    : room === 0 ? `You have ${MAX_ACTIVE} active goals. Swap this one in, or finish a goal to make room.`
+    : `You have room for ${room} more active ${room === 1 ? 'goal' : 'goals'}.`
 
   return (
-    <section className="card col" style={{ gap: 14 }} aria-labelledby="someday-h">
-      <div>
-        <h2 id="someday-h" className="h" style={{ fontSize: 24 }}>Someday</h2>
-        <div className="sub">{over ? `Saved for later. To start one, get down to ${MAX_ACTIVE - 1} active goals first.` : room === 0 ? 'Saved for later. Swap one in, or finish a goal to make room.' : `Saved for later. You have room to start ${room === 1 ? 'one' : room} when you\u2019re ready.`}</div>
-      </div>
-      {d.somedayGoals.map((g) => (
-        <div key={g.id} className="soft-box col" style={{ gap: 12 }}>
-          <div className="row wrap between">
-            <div style={{ flex: '1 1 220px', minWidth: 0, overflowWrap: 'anywhere' }}>
-              <div style={{ fontSize: 16, fontWeight: 700 }}>{g.title}</div>
-              <div className="sub" style={{ fontSize: 13 }}>{g.area}{g.pct > 0 ? ` · ${g.pct}% so far` : ''}</div>
-            </div>
-            <div className="row">
-              <button className="btnl plain" aria-label={`Edit "${g.title}"`} onClick={() => onEdit(g)}>Edit</button>
-              <button className="btnl" disabled={busy || over} aria-label={`${room > 0 ? 'Start' : 'Swap in'} "${g.title}"`} aria-expanded={room === 0 ? swapping === g.id : undefined} onClick={() => (room > 0 ? start(g) : setSwapping(swapping === g.id ? null : g.id))}>{room > 0 ? 'Start now' : 'Swap in'}</button>
-            </div>
+    <Modal label={`Someday goal: ${g.title}`} onClose={onClose} head={<>
+      <div className="sub" style={{ fontWeight: 700 }}>{g.area} · Someday</div>
+      <h2 className="h" style={{ fontSize: 26, lineHeight: 1.15, overflowWrap: 'anywhere' }}>{g.title}</h2>
+    </>}>
+      {g.month_focus && <div className="soft-box"><div className="eyebrow" style={{ fontSize: 11 }}>First month’s focus</div><div style={{ fontSize: 15, fontWeight: 700, marginTop: 4 }}>{g.month_focus}</div></div>}
+      <div className="sub">{g.pct > 0 ? `${g.pct}% done so far.` : 'Not started yet.'} {status}</div>
+      {swapping && room === 0 ? (
+        <div className="col" style={{ gap: 10 }}>
+          <b style={{ fontSize: 14 }}>Which goal should wait instead?</b>
+          <div className="row wrap" style={{ gap: 8 }}>
+            {d.activeGoals.map((x) => <button key={x.id} className="chip" style={{ textAlign: 'left', overflowWrap: 'anywhere', maxWidth: '100%' }} disabled={busy} onClick={() => start(x)}>{x.title}</button>)}
           </div>
-          {room === 0 && swapping === g.id && (
-            <div className="col" style={{ gap: 10, borderTop: '1px solid #F3E6D9', paddingTop: 12 }}>
-              <b style={{ fontSize: 14 }}>Which goal should wait instead?</b>
-              <div className="row wrap" style={{ gap: 8 }}>
-                {d.goals.filter((x) => x.pct < 100).map((x) => <button key={x.id} className="chip" style={{ textAlign: 'left', overflowWrap: 'anywhere', maxWidth: '100%' }} disabled={busy} onClick={() => start(g, x)}>{x.title}</button>)}
-              </div>
-              <button className="btn-link" style={{ alignSelf: 'flex-start', color: '#6E6054' }} onClick={() => setSwapping(null)}>Cancel</button>
-            </div>
-          )}
+          <button className="btn-link quiet" style={{ alignSelf: 'flex-start' }} onClick={() => setSwapping(false)}>Cancel</button>
         </div>
-      ))}
-    </section>
+      ) : (
+        <div className="row">
+          <button className="btnl plain" onClick={onEdit}>Edit</button>
+          <button className="btno grow" disabled={busy || over} onClick={() => (room > 0 ? start() : setSwapping(true))}>{room > 0 ? 'Start now' : 'Swap in'}</button>
+        </div>
+      )}
+    </Modal>
   )
 }

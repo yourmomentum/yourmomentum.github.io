@@ -27,7 +27,7 @@ export default function TopThree() {
   }
   const submit = (e: FormEvent) => {
     e.preventDefault(); const l = draft.trim(); if (!l) return
-    if (d.goals.length === 0) finishAdd(l, null)
+    if (d.activeCount === 0) finishAdd(l, null)
     else setAsking(l)
   }
   const stuck = () => {
@@ -107,7 +107,7 @@ export default function TopThree() {
       {!allDone && Array.from({ length: empty }, (_, i) => (
         <div key={`slot${i}`} className="row wrap between" style={{ border: '1.5px dashed #EAD9C8', borderRadius: 18, padding: '12px 16px', minHeight: 56, gap: 8 }}>
           <span className="sub" style={{ fontWeight: 600 }}>Open slot</span>
-          {d.goals.length > 0 && <button className="pill sm" onClick={async () => { if (!(await d.fillOne())) say('No slices left. Add some to a goal, or write one below.') }}>✨ Suggest one</button>}
+          {d.activeCount > 0 && <button className="pill sm" onClick={async () => { if (!(await d.fillOne())) say('No slices left. Add some to a goal, or write one below.') }}>✨ Suggest one</button>}
         </div>
       ))}
 
@@ -120,7 +120,7 @@ export default function TopThree() {
         <div className="col" style={{ gap: 10, background: '#FFF6EE', border: '1px solid #F6D2B6', borderRadius: 18, padding: 16 }}>
           <b>Which goal does "{asking}" move forward?</b>
           <div className="row wrap" style={{ gap: 8 }}>
-            {d.goals.map((g) => <button key={g.id} className="chip" onClick={() => finishAdd(asking, g.id)}>{g.title}</button>)}
+            {d.activeGoals.map((g) => <button key={g.id} className="chip" onClick={() => finishAdd(asking, g.id)}>{g.title}</button>)}
             <button className="chip" style={{ borderStyle: 'dashed' }} onClick={() => finishAdd(asking, null)}>None of them (save for Later)</button>
           </div>
           <button className="btn-link" style={{ alignSelf: 'flex-start', color: '#6E6054' }} onClick={() => setAsking(null)}>Cancel</button>
