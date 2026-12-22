@@ -13,54 +13,61 @@ export const colorFor = (s: string) => { let h = 0; for (const c of s) h = (h * 
 export const initial = (n: string) => (n.trim()[0] || '?').toUpperCase()
 
 /* ---------- Lobby: who is in which room (one shared channel) ---------- */
-type LobbyState = Record<string, number>
+type LobbyState = { counts: Record<string, number>; people: Record<string, string[]> }
+type Here = { room: string; name: string }
 let lobby: RealtimeChannel | null = null
-let lobbyCounts: LobbyState = {}
+let lobbyState: LobbyState = { counts: {}, people: {} }
 let lobbyReady = false
-let myRoom: string | null = null
+let here: Here | null = null
 const listeners = new Set<(s: LobbyState) => void>()
 
 function ensureLobby() {
   if (lobby) return
   lobby = supabase.channel('lobby', { config: { presence: { key: clientId } } })
   lobby.on('presence', { event: 'sync' }, () => {
-    const st = lobby!.presenceState<{ room: string | null }>()
-    const counts: LobbyState = {}
-    Object.values(st).forEach((metas) => { const r = metas[0]?.room; if (r) counts[r] = (counts[r] || 0) + 1 })
-    lobbyCounts = counts
-    listeners.forEach((l) => l(counts))
+    const next: LobbyState = { counts: {}, people: {} }
+    Object.values(lobby!.presenceState<Here>()).forEach(([m]) => {
+      if (!m?.room) return
+      next.counts[m.room] = (next.counts[m.room] || 0) + 1
+      if (m.name) (next.people[m.room] ??= []).push(m.name)
+    })
+    lobbyState = next
+    listeners.forEach((l) => l(next))
   })
   lobby.subscribe((status) => {
-    if (status === 'SUBSCRIBED') { lobbyReady = true; if (myRoom) lobby!.track({ room: myRoom }) }
+    if (status === 'SUBSCRIBED') { lobbyReady = true; if (here) lobby!.track(here) }
   })
 }
 
-export function setLobbyRoom(room: string | null) {
-  ensureLobby(); myRoom = room
+export function setLobbyRoom(room: string | null, name = '') {
+  // Scheduled sessions can be invite only, so the lobby never says who is in one.
+  ensureLobby(); here = room ? { room, name: room.startsWith('s-') ? '' : name } : null
   if (!lobbyReady) return
-  if (room) lobby!.track({ room }); else lobby!.untrack()
+  if (here) lobby!.track(here); else lobby!.untrack()
 }
 
 export function useLobby() {
-  const [counts, setCounts] = useState<LobbyState>(lobbyCounts)
-  useEffect(() => { ensureLobby(); listeners.add(setCounts); setCounts(lobbyCounts); return () => { listeners.delete(setCounts) } }, [])
-  const total = Object.values(counts).reduce((a, b) => a + b, 0)
-  return { counts, total }
+  const [state, setState] = useState<LobbyState>(lobbyState)
+  useEffect(() => { ensureLobby(); listeners.add(setState); setState(lobbyState); return () => { listeners.delete(setState) } }, [])
+  const total = Object.values(state.counts).reduce((a, b) => a + b, 0)
+  return { ...state, total }
 }
 
 /* ---------- A single room ---------- */
-export type Member = { key: string; name: string; intent: string; status: 'intent' | 'focus' | 'done' | 'part' | 'not'; endsAt: number | null; loggedIn: boolean }
-export type FeedItem = { id: string; who: string; whoKey: string; what: string; kind: 'join' | 'done' | 'going' | 'cheer'; at: number }
+export type Result = 'done' | 'part' | 'not'
+// did: how the round that just ended went, kept while someone waits for the next one.
+export type Member = { key: string; name: string; intent: string; status: 'wait' | 'focus' | 'check' | 'out'; did: { intent: string; result: Result } | null; loggedIn: boolean }
+export type Cheer = { id: string; from: string; to: string }
 
 export function useRoom(slug: string | null, me: Omit<Member, 'key'> | null) {
   const [members, setMembers] = useState<Member[]>([])
-  const [feed, setFeed] = useState<FeedItem[]>([])
+  const [cheers, setCheers] = useState<Cheer[]>([])
   const [cheersForMe, setCheersForMe] = useState<{ from: string; at: number } | null>(null)
   const ch = useRef<RealtimeChannel | null>(null)
   const meRef = useRef(me); meRef.current = me
   const joined = useRef(false)
 
-  const push = (f: Omit<FeedItem, 'id' | 'at'>) => setFeed((x) => [{ ...f, id: crypto.randomUUID(), at: Date.now() }, ...x].slice(0, 40))
+  const push = (from: string, to: string) => setCheers((x) => [{ id: crypto.randomUUID(), from, to }, ...x].slice(0, 5))
 
   useEffect(() => {
     if (!slug) return
@@ -70,26 +77,12 @@ export function useRoom(slug: string | null, me: Omit<Member, 'key'> | null) {
       const st = c.presenceState<Omit<Member, 'key'>>()
       setMembers(Object.entries(st).map(([key, metas]) => ({ key, ...metas[0] })).filter((m) => m.name))
     })
-    c.on('presence', { event: 'join' }, ({ key, newPresences }) => {
-      const p = newPresences[0] as unknown as Member | undefined
-      if (!p || key === clientId || !p.name) return
-      if (p.status === 'focus') push({ who: p.name, whoKey: key, what: p.intent ? `is focusing on "${p.intent}"` : 'started focusing', kind: 'join' })
-    })
-    c.on('presence', { event: 'leave' }, ({ key, leftPresences }) => {
-      const p = leftPresences[0] as unknown as Member | undefined
-      if (p?.name && key !== clientId) push({ who: p.name, whoKey: key, what: 'left the room', kind: 'going' })
-    })
-    c.on('broadcast', { event: 'checkin' }, ({ payload }) => {
-      const r = payload.result as string
-      push({ who: payload.name, whoKey: payload.key, what: r === 'done' ? `finished "${payload.intent}"` : r === 'part' ? 'checked in: partly done' : 'checked in: not this time, and that\u2019s okay', kind: r === 'done' ? 'done' : 'going' })
-    })
     c.on('broadcast', { event: 'cheer' }, ({ payload }) => {
       if (payload.to === clientId) setCheersForMe({ from: payload.from, at: Date.now() })
-      else push({ who: payload.from, whoKey: payload.fromKey, what: `cheered ${payload.toName}`, kind: 'cheer' })
+      else push(payload.from, payload.toName)
     })
     c.subscribe((status) => { if (status === 'SUBSCRIBED') { joined.current = true; if (meRef.current) c.track(meRef.current) } })
-    setLobbyRoom(slug)
-    return () => { joined.current = false; c.untrack(); supabase.removeChannel(c); ch.current = null; setLobbyRoom(null); setMembers([]); setFeed([]) }
+    return () => { joined.current = false; c.untrack(); supabase.removeChannel(c); ch.current = null; setMembers([]); setCheers([]) }
   }, [slug])
 
   // Re-track when my state changes.
@@ -100,8 +93,11 @@ export function useRoom(slug: string | null, me: Omit<Member, 'key'> | null) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meKey])
 
-  const sendCheckin = (result: string, intent: string) => { const m = meRef.current; ch.current?.send({ type: 'broadcast', event: 'checkin', payload: { key: clientId, name: m?.name, result, intent } }) }
-  const cheer = (to: Member | { key: string; name: string }) => { const m = meRef.current; ch.current?.send({ type: 'broadcast', event: 'cheer', payload: { to: to.key, toName: to.name, from: m?.name || 'Someone', fromKey: clientId } }) }
+  // Reading the join screen doesn't count as being in the room.
+  const inRoom = slug && me ? slug : null, myName = me?.name
+  useEffect(() => { setLobbyRoom(inRoom, myName); return () => setLobbyRoom(null) }, [inRoom, myName])
 
-  return { members, feed, cheersForMe, sendCheckin, cheer }
+  const cheer = (to: { key: string; name: string }) => { ch.current?.send({ type: 'broadcast', event: 'cheer', payload: { to: to.key, toName: to.name, from: meRef.current?.name || 'Someone' } }) }
+
+  return { members, cheers, cheersForMe, cheer }
 }
