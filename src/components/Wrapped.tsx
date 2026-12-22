@@ -1,16 +1,26 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useData } from '../lib/data'
 import { addDays, MONTHS, parseYmd, ymd } from '../lib/dates'
 import { copyText, useUi } from '../lib/ui'
 import { appUrl } from '../lib/supabase'
+import { GoalMedal } from './Icons'
 
-type Slide = { kicker: string; big: string; text: string; chips: string[] }
+type Slide = { kicker: string; big: string; text: string; chips: string[]; medals?: { id: string; title: string; when: string }[] }
 
 export default function Wrapped({ onClose }: { onClose: () => void }) {
   const d = useData()
   const { say } = useUi()
   const [i, setI] = useState(0)
   const year = new Date().getFullYear()
+
+  // Goals finished this year, in the order they happened, and how many tasks they took.
+  const finished = useMemo(() => d.achievedGoals.filter((g) => g.finished_at && new Date(g.finished_at).getFullYear() === year).reverse(), [d.achievedGoals, year])
+  const [finishedTasks, setFinishedTasks] = useState<number | null>(null)
+  const { taskCount } = d
+  useEffect(() => {
+    taskCount(finished.map((g) => g.id)).then(setFinishedTasks)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished])
 
   const slides: Slide[] = useMemo(() => {
     const acts = d.activity.filter((a) => new Date(a.created_at).getFullYear() === year)
@@ -25,11 +35,17 @@ export default function Wrapped({ onClose }: { onClose: () => void }) {
     return [
       { kicker: 'This year you showed up on', big: `${days.length} day${days.length === 1 ? '' : 's'}`, text: days.length > 180 ? 'That\u2019s more than half the year with forward motion. Not perfect. Real.' : 'Every one of those days counted. Momentum is built a day at a time.', chips: [`${tasks} tasks`, `${sessions.length} room sessions`] },
       { kicker: 'You moved your goals forward', big: `${moved.length} of ${d.goals.length || 0}`, text: d.goals.length ? 'Big goals, broken into small steps, actually moving.' : 'Next year starts with one goal. Add it whenever you\u2019re ready.', chips: d.goals.slice(0, 3).map((g) => `${g.title} ${g.pct}%`) },
+      ...(finished.length ? [{
+        kicker: 'This year you finished', big: `${finished.length} goal${finished.length === 1 ? '' : 's'}`,
+        text: finishedTasks && finishedTasks > 1 ? `That took ${finishedTasks} small tasks. You did every one of them.` : 'Done, and yours to keep.',
+        chips: finished.length > 3 ? [`and ${finished.length - 3} more`] : [],
+        medals: finished.slice(-3).map((g) => { const x = new Date(g.finished_at!); return { id: g.id, title: g.title, when: `${x.getDate()} ${MONTHS[x.getMonth()]}` } }),
+      }] : []),
       { kicker: 'Your best month was', big: acts.length ? MONTHS[bm] : '—', text: acts.length ? 'Something clicked. Let\u2019s make next year full of those.' : 'Your best month is still ahead of you.', chips: [`${byMonth[bm]} wins`, `${best}-day best streak`] },
       { kicker: 'You never worked alone', big: `${sessions.length} session${sessions.length === 1 ? '' : 's'}`, text: 'Co-working in rooms with people showing up just like you.', chips: [`${sessions.filter((s) => s.result === 'done').length} intents delivered`, `${sessions.filter((s) => s.result !== 'done').length} honest check-ins`] },
       { kicker: `Your word for ${year + 1}`, big: 'Momentum', text: 'Keep stacking tiny wins. Your next challenge starts whenever you are ready.', chips: [`${d.points} points`, `${d.badges.filter((b) => b.on).length} badges`] },
     ]
-  }, [d, year])
+  }, [d, year, finished, finishedTasks])
 
   const s = slides[i]
   const share = async () => {
@@ -48,7 +64,10 @@ export default function Wrapped({ onClose }: { onClose: () => void }) {
           <div style={{ fontSize: 16, fontWeight: 700, color: '#FFE3C7' }}>{s.kicker}</div>
           <div style={{ fontSize: 'clamp(44px, 14vw, 62px)', fontWeight: 800, letterSpacing: '-.04em', lineHeight: 0.95, overflowWrap: 'anywhere' }}>{s.big}</div>
           <div style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.4 }}>{s.text}</div>
-          <div className="row wrap" style={{ gap: 8, marginTop: 'auto' }}>{s.chips.map((c) => <span key={c} style={{ background: 'rgba(255,255,255,.18)', borderRadius: 99, padding: '8px 13px', fontSize: 13, fontWeight: 700 }}>{c}</span>)}</div>
+          {s.medals && <div className="col" style={{ gap: 10, marginTop: 'auto' }}>{s.medals.map((m) => (
+            <div key={m.id} className="row" style={{ gap: 14, background: '#FFF8E8', color: '#2A1D14', borderRadius: 18, padding: '12px 14px' }}><GoalMedal size={44} /><div style={{ minWidth: 0, overflowWrap: 'anywhere' }}><div style={{ fontSize: 16, fontWeight: 800, lineHeight: 1.25 }}>{m.title}</div><div style={{ fontSize: 13, fontWeight: 600, color: '#6B4700' }}>{m.when}</div></div></div>
+          ))}</div>}
+          <div className="row wrap" style={{ gap: 8, marginTop: s.medals ? 0 : 'auto' }}>{s.chips.map((c) => <span key={c} style={{ background: 'rgba(255,255,255,.18)', borderRadius: 99, padding: '8px 13px', fontSize: 13, fontWeight: 700 }}>{c}</span>)}</div>
         </div>
         <div className="row">
           <button onClick={() => setI(Math.max(0, i - 1))} style={{ flex: 1, background: 'none', border: '1.5px solid #5C4636', color: '#fff', borderRadius: 16, minHeight: 48, fontSize: 14, fontWeight: 700 }}>← Back</button>

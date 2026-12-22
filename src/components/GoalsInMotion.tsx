@@ -23,7 +23,7 @@ export default function GoalsInMotion() {
   )
 
   const gain = (g: Goal) => d.goalGains[g.id] ?? none
-  const active = d.goals.filter((g) => g.pct < 100)
+  const active = d.activeGoals
   const pool = active.length ? active : d.goals
   // The goals that moved most this week, kept in their usual order so cards don't jump around.
   const top = new Set([...pool].sort((a, b) => gain(b).week - gain(a).week).slice(0, SHOWN).map((g) => g.id))
@@ -43,7 +43,7 @@ export default function GoalsInMotion() {
 
   const next = (g: Goal) => {
     if (g.pct >= 100) return 'Done. That one\u2019s yours.'
-    if (g.pct >= 99) return 'Finished it? Set it to 100% in Goals.'
+    if (g.pct >= 99) return 'Finished it? Mark it complete in Goals.'
     const task = d.todayTasks.find((t) => t.goal_id === g.id && !t.done_at)
     if (task) return `Today: ${task.label}`
     const finished = new Set(d.tasks.filter((t) => t.goal_id === g.id && t.done_at).map((t) => t.label))
@@ -78,7 +78,7 @@ export default function GoalsInMotion() {
           )
         })}
       </div>
-      {d.goals.length > shown.length && <Link className="motion-all" to="/goals">See all {d.goals.length} goals</Link>}
+      {pool.length > shown.length && <Link className="motion-all" to="/goals">See all {pool.length} goals</Link>}
     </section>
   )
 }
