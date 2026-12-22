@@ -1,26 +1,30 @@
 import { GoalMedal } from '../components/Icons'
-import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 
 export type Celebration = { tag: string; title: string; text: string; btn?: string; stats?: [string, string | number][]; onBtn?: () => void; medal?: 'gold'; undo?: { label: string; run: () => void }; view?: (close: () => void) => ReactNode } // view replaces the standard card
-type UiCtx = { say: (m: string) => void; celebrate: (c: Celebration) => void; celebrating: boolean }
-const Ctx = createContext<UiCtx>({ say: () => {}, celebrate: () => {}, celebrating: false })
+type UiCtx = { say: (m: string) => void; celebrate: (c: Celebration) => void; celebrating: boolean; hold: () => () => void }
+const Ctx = createContext<UiCtx>({ say: () => {}, celebrate: () => {}, celebrating: false, hold: () => () => {} })
 export const useUi = () => useContext(Ctx)
+/** While a form using this is open, celebrations wait, so a full-screen one can't cover what someone is typing. */
+export function useHoldCelebrations() { const { hold } = useUi(); useEffect(() => hold(), [hold]) }
 
 const CC = ['#E2621F', '#F6B37E', '#FFD27A', '#C24E18', '#F59A5C', '#FFFFFF']
 
 export function UiProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState('')
   const [queue, setQueue] = useState<Celebration[]>([])
+  const [holds, setHolds] = useState(0)
+  const hold = useCallback(() => { setHolds((n) => n + 1); return () => setHolds((n) => n - 1) }, [])
   const t = useRef<number | undefined>(undefined)
   const say = useCallback((m: string) => {
     setToast(m); window.clearTimeout(t.current); t.current = window.setTimeout(() => setToast(''), 2800)
   }, [])
   const celebrate = useCallback((c: Celebration) => setQueue((q) => [...q, c]), [])
-  const cel = queue[0]
+  const cel = holds > 0 ? undefined : queue[0]
   const close = () => { cel?.onBtn?.(); setQueue((q) => q.slice(1)) }
 
   return (
-    <Ctx.Provider value={{ say, celebrate, celebrating: queue.length > 0 }}>
+    <Ctx.Provider value={{ say, celebrate, celebrating: queue.length > 0, hold }}>
       {children}
       {toast && <div role="status" className="toast">{toast}</div>}
       {cel?.view?.(close)}

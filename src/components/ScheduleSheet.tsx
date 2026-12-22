@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase, appUrl } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useData } from '../lib/data'
-import { copyText, useUi } from '../lib/ui'
+import { copyText, useHoldCelebrations, useUi } from '../lib/ui'
 import { useBackdrop } from '../lib/backdrop'
 import { addDays, DOW3, ymd } from '../lib/dates'
 
@@ -19,6 +19,7 @@ export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => v
   const [len, setLen] = useState(50)
   const [vis, setVis] = useState<'public' | 'invite'>('public')
   const [busy, setBusy] = useState(false)
+  useHoldCelebrations()
   const backdrop = useBackdrop(onClose)
   const quickDays = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(now, n))
 

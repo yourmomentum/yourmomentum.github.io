@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { suggestPlan } from '../lib/suggest'
 import { MAX_ACTIVE, useData, type Goal } from '../lib/data'
-import { useUi } from '../lib/ui'
+import { useHoldCelebrations, useUi } from '../lib/ui'
 import { useBackdrop } from '../lib/backdrop'
 import RequireLogin from '../components/RequireLogin'
 import AchievedList from '../components/AchievedList'
@@ -94,6 +94,7 @@ function GoalsInner() {
 function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => void }) {
   const d = useData()
   const { say } = useUi()
+  useHoldCelebrations()
   const [g, setG] = useState(goal)
   const [variant, setVariant] = useState(0)
   const [before, setBefore] = useState<Partial<Goal> | null>(null) // the plan as it was before "Suggest", for Undo
