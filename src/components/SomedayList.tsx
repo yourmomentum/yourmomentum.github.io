@@ -50,7 +50,7 @@ function SomedayDetail({ goal: g, room, onClose, onEdit }: { goal: Goal; room: n
       <div className="sub" style={{ fontWeight: 700 }}>{g.area} · Someday</div>
       <h2 className="h" style={{ fontSize: 26, lineHeight: 1.15, overflowWrap: 'anywhere' }}>{g.title}</h2>
     </>}>
-      {g.month_focus && <div className="soft-box"><div className="eyebrow" style={{ fontSize: 11 }}>First month’s focus</div><div style={{ fontSize: 15, fontWeight: 700, marginTop: 4 }}>{g.month_focus}</div></div>}
+      {g.month_focus && <div className="soft-box"><div className="eyebrow" style={{ fontSize: 11 }}>First milestone</div><div style={{ fontSize: 15, fontWeight: 700, marginTop: 4 }}>{g.month_focus}</div></div>}
       <div className="sub">{g.pct > 0 ? `${g.pct}% done so far.` : 'Not started yet.'} {status}</div>
       {swapping && room === 0 ? (
         <div className="col" style={{ gap: 10 }}>
