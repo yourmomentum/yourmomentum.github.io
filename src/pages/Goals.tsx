@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { suggestPlan } from '../lib/suggest'
-import { useData, type Goal } from '../lib/data'
+import { MAX_ACTIVE, useData, type Goal } from '../lib/data'
 import { useUi } from '../lib/ui'
 import RequireLogin from '../components/RequireLogin'
+import SomedayList from '../components/SomedayList'
 
-const AREAS = ['Career', 'Health', 'Finance', 'Learning', 'Creative', 'Wellbeing', 'Relationships', 'Home', 'Life']
+const AREAS = ['Career', 'Health', 'Finance', 'Learning', 'Creative', 'Wellbeing', 'Spirituality', 'Relationships', 'Home', 'Life']
 type View = 'Yearly' | 'Monthly' | 'Micro-tasks'
 
 export default function Goals() { return <RequireLogin what="goals"><GoalsInner /></RequireLogin> }
@@ -16,22 +17,24 @@ function GoalsInner() {
   const [sliced, setSliced] = useState<Record<string, boolean>>({})
   const [editing, setEditing] = useState<Partial<Goal> | null>(null)
 
+  const blank = (): Partial<Goal> => ({ area: 'Career', title: '', pct: 0, month_focus: '', week_focus: '', steps: ['', '', ''], someday: d.goalsFull })
+  const edit = (g: Goal) => setEditing({ ...g, steps: [...g.steps, '', '', ''].slice(0, Math.max(3, g.steps.length + 1)) })
   const addedToday = (g: Goal, step: string) => [...d.todayTasks, ...d.laterTasks].some((t) => t.goal_id === g.id && t.label === step)
 
   return (
     <main className="page">
       <div className="page-head">
-        <div><h1 className="h">Goals</h1><div className="sub" style={{ fontSize: 15 }}>Zoom out for yearly clarity, or zoom in to 20-minute steps.</div></div>
+        <div><h1 className="h">Goals</h1><div className="sub" style={{ fontSize: 15 }}>Zoom out for yearly clarity, or zoom in to 20-minute steps.</div>{d.activeCount > 0 && <div className="sub" style={{ fontWeight: 700, marginTop: 4 }}>{d.activeCount > MAX_ACTIVE ? `${d.activeCount} active goals` : `${d.activeCount} of ${MAX_ACTIVE} active goals`}</div>}</div>
         <div className="row wrap">
           <div className="seg">{(['Yearly', 'Monthly', 'Micro-tasks'] as View[]).map((v) => <button key={v} className={v === view ? 'on' : ''} onClick={() => setView(v)}>{v}</button>)}</div>
-          <button className="btno round" onClick={() => setEditing({ area: 'Career', title: '', pct: 0, month_focus: '', week_focus: '', steps: ['', '', ''] })}>+ Add goal</button>
+          <button className="btno round" onClick={() => setEditing(blank())}>+ Add goal</button>
         </div>
       </div>
-      {!d.loading && d.goals.length === 0 && (
+      {!d.loading && d.goals.length === 0 && d.somedayGoals.length === 0 && (
         <div className="card empty" style={{ padding: 40 }}>
           <h2 className="h" style={{ fontSize: 22, color: '#2A1D14' }}>What do you want to be true by the end of the year?</h2>
           <p>Add one to three goals. We'll help you turn each into this month's focus and 20-minute slices.</p>
-          <button className="btno" onClick={() => setEditing({ area: 'Career', title: '', pct: 0, month_focus: '', week_focus: '', steps: ['', '', ''] })}>Add my first goal</button>
+          <button className="btno" onClick={() => setEditing(blank())}>Add my first goal</button>
         </div>
       )}
       <div className="grid-cards">
@@ -60,12 +63,14 @@ function GoalsInner() {
               )}
               <div className="row" style={{ marginTop: 'auto' }}>
                 {view !== 'Micro-tasks' && <button className="btnl grow" onClick={() => setSliced((x) => ({ ...x, [g.id]: !x[g.id] }))}>{sliced[g.id] ? 'Hide slices' : '20-min slice helper'}</button>}
-                <button className="btnl plain" onClick={() => setEditing({ ...g, steps: [...g.steps, '', '', ''].slice(0, Math.max(3, g.steps.length + 1)) })}>Edit</button>
+                <button className="btnl plain" onClick={() => edit(g)}>Edit</button>
               </div>
+              {g.pct < 100 && <button className="btn-link" style={{ alignSelf: 'flex-start', fontSize: 13, color: '#6E6054' }} aria-label={`Move "${g.title}" to Someday`} onClick={async () => { if (await d.parkGoal(g.id)) say('Moved to Someday. Its progress is safe.') }}>Move to Someday</button>}
             </article>
           )
         })}
       </div>
+      <SomedayList onEdit={edit} />
       {editing && <GoalEditor goal={editing} onClose={() => setEditing(null)} />}
     </main>
   )
@@ -95,8 +100,10 @@ function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => voi
   const again = () => { const v = variant + 1; setVariant(v); touched.current = false; apply(v); say('Here’s another idea. Edit anything you like.') }
   const save = async () => {
     const title = (g.title || '').trim(); if (!title) { say('Give your goal a name first.'); return }
-    await d.saveGoal({ ...g, title, steps: steps.map((s) => s.trim()).filter(Boolean) })
-    say(g.id ? 'Goal updated.' : 'Goal added. Try the 20-min slice helper on it.'); onClose()
+    const where = await d.saveGoal({ ...g, title, steps: steps.map((s) => s.trim()).filter(Boolean) })
+    if (!where) { say('Could not save that goal. Try again?'); return }
+    if (where === 'full') { say(`You already have ${MAX_ACTIVE} active goals. Move one to Someday to reopen this.`); return }
+    say(g.id ? 'Goal updated.' : where === 'someday' ? 'Saved to your Someday list.' : 'Goal added. Try the 20-min slice helper on it.'); onClose()
   }
   return (
     <div className="overlay" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -104,6 +111,14 @@ function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => voi
         <h2 className="h" style={{ fontSize: 24 }}>{g.id ? 'Edit goal' : 'Add a yearly goal'}</h2>
         <label htmlFor="gt" className="sub">What do you want to be true by the end of the year?</label>
         <input id="gt" className="field" value={g.title || ''} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Save £5,000 for a sabbatical" maxLength={200} autoFocus />
+        {!g.id && (<>
+          <div className="eyebrow">When</div>
+          <div className="row wrap" style={{ gap: 8 }}>
+            <button type="button" className={`chip ${g.someday ? '' : 'on'}`} aria-pressed={!g.someday} disabled={d.goalsFull} onClick={() => set('someday', false)}>Start now</button>
+            <button type="button" className={`chip ${g.someday ? 'on' : ''}`} aria-pressed={!!g.someday} onClick={() => set('someday', true)}>Someday</button>
+          </div>
+          {(d.goalsFull || g.someday) && <div className="sub" style={{ fontSize: 13 }}>{d.goalsFull ? `You have ${d.activeCount} active goals, so this one will wait on your Someday list. You can swap it in whenever you like.` : 'It will wait on your Someday list until you start it.'}</div>}
+        </>)}
         {(g.title || '').trim().length >= 3 && (
           <div className="row wrap between" style={{ background: '#FFF6EE', border: '1px solid #F6D2B6', borderRadius: 14, padding: '10px 14px', gap: 8 }}>
             <span style={{ fontSize: 13, fontWeight: 700, color: '#8F3712' }}>{g.id ? 'Want fresh ideas for this goal?' : 'We’ve suggested a plan below. Tweak anything.'}</span>
@@ -119,7 +134,7 @@ function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => voi
         <div className="sub">20-minute slices (small steps you could do today)</div>
         {steps.map((s, i) => <input key={i} aria-label={`Slice ${i + 1}`} className="field" value={s} onChange={(e) => edit('steps', steps.map((x, j) => (j === i ? e.target.value : x)))} placeholder={['e.g. Export last month of transactions', 'e.g. Cancel one unused subscription', 'e.g. Set up a savings transfer'][i] || 'Another small step'} maxLength={200} />)}
         <button type="button" className="btn-link" style={{ alignSelf: 'flex-start' }} onClick={() => set('steps', [...steps, ''])}>+ Add another slice</button>
-        {g.id && (<>
+        {g.id && !g.someday && (<>
           <label htmlFor="gp" className="sub">Progress: <b>{g.pct}%</b></label>
           <div className="sub" style={{ fontSize: 13 }}>Each finished task adds 1%. Slide it if you're further along, or to 100% when it's done.</div>
           <input id="gp" type="range" min={0} max={100} step={1} value={g.pct || 0} onChange={(e) => set('pct', Number(e.target.value))} style={{ accentColor: '#C9531C' }} />
@@ -127,7 +142,7 @@ function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => voi
         <div className="row" style={{ marginTop: 6 }}>
           {g.id && <button className="btnl plain" onClick={async () => { await d.deleteGoal(g.id!); say('Goal removed.'); onClose() }}>Remove</button>}
           <button className="btnl" style={{ flex: 1 }} onClick={onClose}>Cancel</button>
-          <button className="btno" style={{ flex: 2 }} onClick={save}>{g.id ? 'Save' : 'Add goal'}</button>
+          <button className="btno" style={{ flex: 2 }} onClick={save}>{g.id ? 'Save' : g.someday ? 'Save for Someday' : 'Add goal'}</button>
         </div>
       </div>
     </div>
