@@ -57,7 +57,7 @@ type Data = {
   deleteGoal: (id: string) => Promise<void>
   logWin: (opts?: { auto?: boolean }) => Promise<void>
   startChallenge: (days: number) => Promise<void>
-  saveRoomSession: (p: PendingRoom) => Promise<void>
+  saveRoomSession: (p: PendingRoom, task?: Task) => Promise<void> // task: one the session finished, ticked off with it
   reload: () => Promise<void>
 }
 
@@ -571,7 +571,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (data) { setChallenge(data as Challenge); setChallengeDays([]); say(`${name} started. Day 1 is today.`) }
   }
 
-  const saveRoomSession: Data['saveRoomSession'] = async (p) => { await insertRoom(p); await reload(); await logWin({ auto: true }) }
+  const saveRoomSession: Data['saveRoomSession'] = async (p, task) => {
+    await insertRoom(p)
+    // Ticking a task already logs the day, so only one of the two does it.
+    if (task) await toggleTask(task)
+    await reload()
+    if (!task) await logWin({ auto: true })
+  }
 
   return (
     <Ctx.Provider value={{ loading, goals, activeGoals, achievedGoals, finishGoal, reopenGoal, reachMilestone, nameMilestone, taskCount, somedayGoals, activeCount, goalsFull, tasks, todayTasks, laterTasks, swapTask, notToday, moveToToday, fillOne, activity, sessions, challenge, challengeDays, points, streak, badges, awardBadge, checkBadges, week, goalGains, addTask, toggleTask, editTask, deleteTask, saveGoal, parkGoal, startGoal, deleteGoal, logWin, startChallenge, saveRoomSession, reload }}>

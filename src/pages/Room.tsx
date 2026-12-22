@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
-import { PENDING_KEY, useData, type PendingRoom } from '../lib/data'
+import { PENDING_KEY, TOP, useData, type PendingRoom } from '../lib/data'
 import { loadRoom, roomSlug, type Room as RoomT } from '../lib/rooms'
 import { doorsOpen, elapsed, fetchClock, joinRound, leaveOnClose, leaveRound, minsLeft, phaseOf, rejoinRound, serverNow, type Clock } from '../lib/rounds'
 import { clientId, useRoom, type Member, type Result } from '../lib/realtime'
@@ -13,7 +13,8 @@ import { Avatar, Faces, PhasePill, RoomStage, RoundBar } from '../components/Roo
 const MIN = 60000
 const SAVED = 'ym.round'
 // The round I'm in, or waiting for. did: how my last round went, shown while I wait for the next.
-type Mine = { slug: string; start: number; focus: number; brk: number; intent: string; joinedAt: number; result: Result | null; did: Member['did'] }
+// taskId: the Top 3 task my line came from. ticked: the points it gave when checking out finished it.
+type Mine = { slug: string; start: number; focus: number; brk: number; intent: string; joinedAt: number; result: Result | null; did: Member['did']; taskId?: string; ticked?: number }
 const PTS: Record<Result, number> = { done: 25, part: 20, not: 10 } // what saveRoomSession gives
 const RES: Record<Result, [string, string]> = {
   done: ['You did it.', 'That\u2019s momentum.'],
@@ -21,6 +22,7 @@ const RES: Record<Result, [string, string]> = {
   not: ['Thanks for being honest.', 'Showing up is half of it. Try something smaller next.'],
 }
 const HOW: Record<Result, string> = { done: 'Done', part: 'Partly', not: 'Not this time' }
+const asLine = (label: string) => label.slice(0, 140).trim()
 const names = (n: string[]) => (n.length > 3 ? `${n[0]}, ${n[1]} and ${n.length - 2} others` : n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0])
 const notify = (text: string) => { try { if (document.hidden && 'Notification' in window && Notification.permission === 'granted') new Notification(text) } catch { /* ignore */ } }
 const loadSaved = (slug: string): Mine | null => {
@@ -117,19 +119,24 @@ function RoomView({ slug }: { slug: string }) {
     if (!hasName) { if (user) setName(n); else setGuestName(n) }
     const t = serverNow()
     setNow(t); setClock(c); setEarly(false); setPicking(false); setDraft('')
-    setMine({ slug, start: c.start, focus: c.focus, brk: c.brk, intent: line, joinedAt: t, result: null, did: c.start > t ? did : null })
+    setMine({ slug, start: c.start, focus: c.focus, brk: c.brk, intent: line, joinedAt: t, result: null, did: c.start > t ? did : null, taskId: data.todayTasks.find((x) => !x.done_at && asLine(x.label) === line)?.id })
     data.awardBadge('hello')
     try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission() } catch { /* ignore */ }
   }
+  // The Top 3 task behind my line, if it's still open.
+  const task = mine?.taskId ? data.tasks.find((t) => t.id === mine.taskId && !t.done_at) : undefined
   const finish = async (result: Result) => {
     if (!mine || mine.result) return
     const worked = (Math.min(serverNow(), focusEnd) - Math.max(mine.joinedAt, mine.start)) / MIN
-    setMine({ ...mine, result }); setEarly(false); setCheered({})
+    const ticks = result === 'done' ? task : undefined
+    setMine({ ...mine, result, ticked: ticks?.pts }); setEarly(false); setCheered({})
     const p: PendingRoom = { room_slug: slug, room_name: room.name, intent: mine.intent, length_min: Math.max(1, Math.round(worked)), result }
     if (user) {
       const first = data.sessions.length + 1 < 3
-      await data.saveRoomSession(p)
-      if (result === 'done' && first) celebrate({ tag: `Session complete · +${PTS.done} pts`, title: 'Intent delivered.', text: `"${mine.intent}" is done. That\u2019s what showing up looks like.`, btn: 'Love it' })
+      // Finishing the last of the Top 3 has its own celebration, and one is enough.
+      const clearsTop3 = !!ticks && data.todayTasks.length === TOP && data.todayTasks.every((t) => t.done_at || t.id === ticks.id)
+      await data.saveRoomSession(p, ticks)
+      if (result === 'done' && first && !clearsTop3) celebrate({ tag: `Session complete · +${PTS.done} pts`, title: 'Intent delivered.', text: `"${mine.intent}" is done. That\u2019s what showing up looks like.`, btn: 'Love it' })
     } else localStorage.setItem(PENDING_KEY, JSON.stringify(p))
   }
   const leave = async () => { await leaveRound(slug); setMine(null); nav('/rooms') }
@@ -161,7 +168,7 @@ function RoomView({ slug }: { slug: string }) {
                   {phase.kind === 'quiet' && <div className="sub" style={{ fontSize: 16 }}>Nobody's here yet, so you start the clock. Anyone who joins later lands in your round.</div>}
                   {!hasName && <div className="col" style={{ gap: 7 }}><label htmlFor="gn" style={{ fontSize: 14, fontWeight: 700 }}>Your first name</label><input id="gn" className="field" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} maxLength={40} autoComplete="given-name" placeholder="So the room can cheer you on" /></div>}
                   <div className="col" style={{ gap: 7 }}><label htmlFor="intent" style={{ fontSize: 14, fontWeight: 700 }}>What will you work on?</label><input id="intent" className="field" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="One line the room can see" maxLength={140} autoComplete="off" /></div>
-                  {top3.length > 0 && <div className="col" style={{ gap: 8 }}><div className="sub">Or pick from your Top 3</div>{top3.map((t) => <button key={t.id} type="button" aria-pressed={draft === t.label} className={`pick ${draft === t.label ? 'on' : ''}`} onClick={() => setDraft(t.label.slice(0, 140))}>{t.label}</button>)}</div>}
+                  {top3.length > 0 && <div className="col" style={{ gap: 8 }}><div className="sub">Or pick from your Top 3</div>{top3.map((t) => <button key={t.id} type="button" aria-pressed={draft.trim() === asLine(t.label)} className={`pick ${draft.trim() === asLine(t.label) ? 'on' : ''}`} onClick={() => setDraft(asLine(t.label))}>{t.label}</button>)}</div>}
                   <button className="btno" disabled={busy}>{phase.kind === 'focus' ? `Join for ${left} min` : phase.kind === 'quiet' ? `Start a ${room.focus} min round` : phase.kind === 'soon' ? 'Save my place' : 'I\u2019m in for the next round'}</button>
                   {back && <div className="sub" style={{ textAlign: 'center' }}>{back}</div>}
                   {(!user || isAnon) && !picking && <div className="sub" style={{ fontSize: 13 }}>{user ? 'No account needed. Your sessions save on this device.' : <>Guests can join freely. <Link to={`/login?next=/rooms/${slug}`}>Log in</Link> to save sessions and earn badges.</>}</div>}
@@ -191,6 +198,7 @@ function RoomView({ slug }: { slug: string }) {
           <div><h1 className="h" style={{ fontSize: 34 }}>Did you do it?</h1><div className="sub" style={{ fontSize: 16, marginTop: 6 }}>An honest answer is always a good answer.</div></div>
           {line}
           <button className="btno" style={{ background: '#1E7A4D' }} onClick={() => finish('done')}>Yes, done</button>
+          {task && <div className="sub" style={{ textAlign: 'center', marginTop: -6 }}>This ticks it off your Top 3 too.</div>}
           <button className="btnl" onClick={() => finish('part')}>Partly</button>
           <button className="btnl plain" onClick={() => finish('not')}>Not this time</button>
           {now < focusEnd && <button className="btn-link" onClick={() => setEarly(false)}>Back to focusing</button>}
@@ -212,7 +220,7 @@ function RoomView({ slug }: { slug: string }) {
           <RoomStage kind={focusing ? 'focus' : 'break'} label={focusing ? 'Focus' : soon ? 'Starts in' : 'Break'} secs={secs(until)} total={(focusing ? mine!.focus : soon ? 10 : mine!.brk) * 60} foot={focusing ? `Break at ${fmtTime(new Date(focusEnd))}` : `${soon ? 'Starts' : 'Next round'} ${fmtTime(new Date(until))}`} others={others} />
           {view === 'break' && mine!.result && (
             <div className="row" role="status" style={{ background: '#DDF3E6', color: '#155A39', borderRadius: 16, padding: '14px 18px', fontSize: 15, fontWeight: 700 }}>
-              <span className="grow">{RES[mine!.result][0]} {cheersForMe ? `${cheersForMe.from} cheered you on.` : RES[mine!.result][1]}</span>{user && <span style={{ whiteSpace: 'nowrap', fontWeight: 800 }}>+{PTS[mine!.result]} pts</span>}
+              <span className="grow">{RES[mine!.result][0]} {cheersForMe ? `${cheersForMe.from} cheered you on.` : RES[mine!.result][1]}{mine!.ticked ? <span style={{ display: 'block', fontSize: 14, fontWeight: 600, marginTop: 2 }}>Ticked off your Top 3 too, +{mine!.ticked} pts.</span> : null}</span>{user && <span style={{ whiteSpace: 'nowrap', fontWeight: 800 }}>+{PTS[mine!.result]} pts</span>}
             </div>
           )}
           {view === 'wait' && <div style={{ background: '#DDF3E6', color: '#155A39', borderRadius: 16, padding: '14px 18px', fontSize: 15, fontWeight: 700 }}>{soon ? 'Your place is saved.' : 'You\u2019re in for the next round.'} It starts by itself.</div>}
