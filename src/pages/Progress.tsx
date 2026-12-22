@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useData } from '../lib/data'
 import { addDays, fmtWhen, MON3, MONTHS, weekOfMonth, ymd } from '../lib/dates'
 import RequireLogin from '../components/RequireLogin'
+import BadgeCard from '../components/BadgeCard'
 import Wrapped from '../components/Wrapped'
 
 const HC = ['#FBF1E6', '#FCE2C8', '#F6B37E', '#E2621F']
@@ -92,17 +93,7 @@ function ProgressInner() {
             </div>
           ))}
         </section>
-        <section className="card col" style={{ gap: 12 }}>
-          <h2 className="h" style={{ fontSize: 20 }}>Badge Showcase</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
-            {d.badges.map((b) => (
-              <div key={b.key} className={`badge-card ${b.on ? 'on' : 'off'}`}>
-                <div className="row between"><span style={{ width: 30, height: 30, borderRadius: '50%', ...(b.on ? { background: 'linear-gradient(135deg,#E2752F,#C24E18)' } : { border: '2px dashed #D9C6B4' }) }} /><span style={{ fontSize: 11, fontWeight: 800, borderRadius: 99, padding: '3px 9px', ...(b.on ? { background: '#C9531C', color: '#fff' } : { background: '#fff', color: '#8A7B6E', border: '1px solid #EAD9C8' }) }}>{b.on ? 'Unlocked' : 'Locked'}</span></div>
-                <div style={{ fontSize: 14, fontWeight: 800, marginTop: 8 }}>{b.name}</div><div className="sub" style={{ fontSize: 12 }}>{b.desc}</div>
-              </div>
-            ))}
-          </div>
-        </section>
+        <BadgeCard badges={d.badges} />
       </div>
       {wrap && <Wrapped onClose={() => setWrap(false)} />}
     </main>

@@ -2,6 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { supabase } from './supabase'
 import { useAuth } from './auth'
 import { useUi } from './ui'
+import { buildBadges, earnedBy, type Badge, type BadgeStats } from './badges'
+import BadgeUnlock from '../components/BadgeUnlock'
 import { addDays, parseYmd, startOfWeek, today, ymd } from './dates'
 
 export type Goal = { id: string; area: string; title: string; pct: number; month_focus: string; week_focus: string; steps: string[]; year: number; archived: boolean; someday: boolean; created_at: string }
@@ -16,7 +18,6 @@ export type GoalGain = { week: number; tasks: number; today: number }
 export type Activity = { id: string; kind: string; what: string; pts: number; meta: Record<string, unknown>; created_at: string }
 export type Challenge = { id: string; name: string; description: string; days_target: number; started_on: string; completed_at: string | null; created_at: string }
 export type RoomSession = { id: string; room_slug: string; room_name: string; intent: string; length_min: number; result: 'done' | 'part' | 'not'; created_at: string }
-export type Badge = { key: string; name: string; desc: string; on: boolean }
 
 export const PENDING_KEY = 'ym.pendingRoomSession'
 export type PendingRoom = { room_slug: string; room_name: string; intent: string; length_min: number; result: 'done' | 'part' | 'not' }
@@ -29,6 +30,8 @@ type Data = {
   tasks: Task[]; todayTasks: Task[]; laterTasks: Task[]; activity: Activity[]; sessions: RoomSession[]
   challenge: Challenge | null; challengeDays: string[]
   points: number; streak: number; badges: Badge[]
+  awardBadge: (key: string) => Promise<void> // for badges earned by a moment, not a total
+  checkBadges: () => void
   week: { tasks: number; sessions: number; points: number }
   goalGains: Record<string, GoalGain>
   addTask: (label: string, opts?: { goal_id?: string | null; mins?: number; source?: Task['source'] }) => Promise<'today' | 'later' | null>
@@ -81,7 +84,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [sessions, setSessions] = useState<RoomSession[]>([])
   const [challenge, setChallenge] = useState<Challenge | null>(null)
   const [challengeDays, setChallengeDays] = useState<string[]>([])
-  const seenRef = useRef<Set<string> | null>(null)
+  const [badgeStats, setBadgeStats] = useState<BadgeStats | null>(null)
+  const [earned, setEarned] = useState<Record<string, string>>({})
+  const [badgeTick, setBadgeTick] = useState(0)
 
   const reload = useCallback(async () => {
     if (!user) return
@@ -119,7 +124,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   // Flush a guest room session saved before login.
   useEffect(() => {
-    if (!user) { setLoading(true); seenRef.current = null; return }
+    if (!user) { setLoading(true); setBadgeStats(null); setEarned({}); return }
     const raw = localStorage.getItem(PENDING_KEY)
     const go = async () => {
       if (raw) {
@@ -176,33 +181,38 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return out
   }, [activity, todayStr])
 
-  const badges: Badge[] = useMemo(() => {
-    const doneTasks = activity.filter((a) => a.kind === 'task').length
-    const sliced = tasks.filter((t) => t.goal_id).length
-    return [
-      { key: 'first', name: 'First Domino', desc: 'Complete your first micro-task', on: doneTasks >= 1 },
-      { key: 'kick', name: 'Kickstart Finisher', desc: 'Finish your first challenge', on: activity.some((a) => a.kind === 'challenge') },
-      { key: 'room', name: 'Room Regular', desc: 'Complete 3 co-working sessions', on: sessions.length >= 3 },
-      { key: 'honest', name: 'Honest Logger', desc: 'Check out with "partly" or "not this time" once', on: sessions.some((s) => s.result !== 'done') },
-      { key: 'slice', name: 'Slice Helper Pro', desc: 'Add 3 goal slices to your day', on: sliced >= 3 },
-      { key: 'maker', name: 'Momentum Maker', desc: 'Reach 300+ momentum points', on: points >= 300 },
-    ]
-  }, [activity, tasks, sessions, points])
+  const badges = useMemo(() => buildBadges(badgeStats, earned), [badgeStats, earned])
+  const userId = user?.id
 
-  // Celebrate newly unlocked badges.
+  // Saves newly earned badges and celebrates them. Only rows that weren't there before come back, so nothing is celebrated twice.
+  const award = useCallback(async (keys: string[]) => {
+    if (!userId || !keys.length) return
+    const { data } = await supabase.from('earned_badges').upsert(keys.map((key) => ({ key, user_id: userId })), { onConflict: 'user_id,key', ignoreDuplicates: true }).select('key, earned_at')
+    if (!data?.length) return
+    const fresh: Record<string, string> = Object.fromEntries(data.map((x) => [x.key as string, x.earned_at as string]))
+    setEarned((e) => ({ ...e, ...fresh }))
+    const won = buildBadges(null, fresh).filter((b) => b.on)
+    if (won.length) celebrate({ tag: '', title: '', text: '', view: (close) => <BadgeUnlock badges={won} onClose={close} /> })
+  }, [userId, celebrate])
+  const awardBadge: Data['awardBadge'] = async (key) => { if (!earned[key]) await award([key]) }
+  const checkBadges = useCallback(() => setBadgeTick((n) => n + 1), [])
+
+  // After anything changes, recount the totals and see whether they earn something new.
   useEffect(() => {
-    if (!user || loading) return
-    const k = `ym.badges.${user.id}`
-    const on = badges.filter((b) => b.on).map((b) => b.key)
-    if (!seenRef.current) {
-      const stored = localStorage.getItem(k)
-      seenRef.current = new Set(stored ? JSON.parse(stored) : on)
-    }
-    const fresh = badges.filter((b) => b.on && !seenRef.current!.has(b.key))
-    fresh.forEach((b) => celebrate({ tag: 'Badge unlocked', title: b.name, text: `${b.desc}. That one's yours now.`, btn: 'Love it' }))
-    fresh.forEach((b) => seenRef.current!.add(b.key))
-    localStorage.setItem(k, JSON.stringify([...seenRef.current]))
-  }, [badges, user, loading, celebrate])
+    if (!userId || loading) return
+    let live = true
+    const timer = window.setTimeout(async () => {
+      const [st, eb] = await Promise.all([
+        supabase.rpc('badge_stats', { p_tz: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' }),
+        supabase.from('earned_badges').select('key, earned_at'),
+      ])
+      if (!live || st.error || eb.error || !st.data) return
+      const have: Record<string, string> = Object.fromEntries((eb.data || []).map((x) => [x.key as string, x.earned_at as string]))
+      setBadgeStats(st.data as BadgeStats); setEarned(have)
+      await award(earnedBy(st.data as BadgeStats).filter((k) => !have[k]))
+    }, 700)
+    return () => { live = false; window.clearTimeout(timer) }
+  }, [userId, loading, activity, sessions, allGoals, tasks, badgeTick, award])
 
   const insertTask = async (row: Partial<Task>) => {
     const { data, error } = await supabase.from('tasks').insert({ mins: 20, day: today(), status: 'today', source: 'manual', ...row }).select().single()
@@ -273,6 +283,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setTasks((ts) => ts.map((x) => (x.id === t.id ? { ...x, day: tomorrow } : x)))
     await supabase.from('tasks').update({ day: tomorrow }).eq('id', t.id)
     say('Moved to tomorrow. No guilt.')
+    await awardBadge('reset')
   }
 
   const moveToToday: Data['moveToToday'] = async (t) => {
@@ -415,7 +426,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const saveRoomSession: Data['saveRoomSession'] = async (p) => { await insertRoom(p); await reload(); await logWin({ auto: true }) }
 
   return (
-    <Ctx.Provider value={{ loading, goals, somedayGoals, activeCount, goalsFull, tasks, todayTasks, laterTasks, swapTask, notToday, moveToToday, fillOne, activity, sessions, challenge, challengeDays, points, streak, badges, week, goalGains, addTask, toggleTask, deleteTask, saveGoal, parkGoal, startGoal, deleteGoal, logWin, startChallenge, saveRoomSession, reload }}>
+    <Ctx.Provider value={{ loading, goals, somedayGoals, activeCount, goalsFull, tasks, todayTasks, laterTasks, swapTask, notToday, moveToToday, fillOne, activity, sessions, challenge, challengeDays, points, streak, badges, awardBadge, checkBadges, week, goalGains, addTask, toggleTask, deleteTask, saveGoal, parkGoal, startGoal, deleteGoal, logWin, startChallenge, saveRoomSession, reload }}>
       {children}
     </Ctx.Provider>
   )

@@ -26,7 +26,7 @@ export default function Layout() {
             <div className="stats" aria-label="Your stats">
               <span title="Streak"><Flame />{data.streak}d</span>
               <span>{data.points} pts</span>
-              <span className="hide-sm" title="Badges"><Medal />{badgeCount}/6</span>
+              <Link to="/badges" className="hide-sm" title="Badges" aria-label={`${badgeCount} badges earned`}><Medal />{badgeCount}</Link>
             </div>
           )}
           {user

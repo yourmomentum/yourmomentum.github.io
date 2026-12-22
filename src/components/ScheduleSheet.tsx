@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase, appUrl } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
+import { useData } from '../lib/data'
 import { copyText, useUi } from '../lib/ui'
 import { addDays, DOW3, ymd } from '../lib/dates'
 
 export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => void; onCreated?: () => void }) {
   const { user, displayName } = useAuth()
   const { say } = useUi()
+  const { checkBadges } = useData()
   const nav = useNavigate()
   const now = new Date()
   const [title, setTitle] = useState('')
@@ -41,6 +43,7 @@ export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => v
     await supabase.rpc('rsvp_session', { p_slug: data.slug, p_going: true })
     const ok = await copyText(appUrl(`s/${data.slug}`))
     say(ok ? 'Session scheduled. Invite link copied.' : 'Session scheduled.')
+    checkBadges()
     onCreated?.(); onClose()
   }
 

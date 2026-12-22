@@ -8,6 +8,7 @@ import Goals from './pages/Goals'
 import Rooms from './pages/Rooms'
 import Room from './pages/Room'
 import Progress from './pages/Progress'
+import Badges from './pages/Badges'
 import Login from './pages/Login'
 import Account from './pages/Account'
 import ResetPassword from './pages/ResetPassword'
@@ -28,6 +29,7 @@ export default function App() {
                 <Route path="r/:slug" element={<RoomInvite />} />
                 <Route path="s/:slug" element={<SessionInvite />} />
                 <Route path="progress" element={<Progress />} />
+                <Route path="badges" element={<Badges />} />
                 <Route path="login" element={<Login />} />
                 <Route path="account" element={<Account />} />
                 <Route path="reset-password" element={<ResetPassword />} />

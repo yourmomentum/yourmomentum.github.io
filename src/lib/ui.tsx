@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
 
-export type Celebration = { tag: string; title: string; text: string; btn?: string; stats?: [string, string | number][]; onBtn?: () => void }
+export type Celebration = { tag: string; title: string; text: string; btn?: string; stats?: [string, string | number][]; onBtn?: () => void; view?: (close: () => void) => ReactNode } // view replaces the standard card
 type UiCtx = { say: (m: string) => void; celebrate: (c: Celebration) => void }
 const Ctx = createContext<UiCtx>({ say: () => {}, celebrate: () => {} })
 export const useUi = () => useContext(Ctx)
@@ -22,7 +22,8 @@ export function UiProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={{ say, celebrate }}>
       {children}
       {toast && <div role="status" className="toast">{toast}</div>}
-      {cel && (
+      {cel?.view?.(close)}
+      {cel && !cel.view && (
         <div className="overlay" style={{ zIndex: 50, background: 'rgba(42,29,20,.55)', overflow: 'hidden' }} onClick={(e) => { if (e.target === e.currentTarget) setQueue((q) => q.slice(1)) }}>
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
             {Array.from({ length: 40 }, (_, i) => {
