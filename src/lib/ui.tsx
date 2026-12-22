@@ -1,9 +1,9 @@
 import { GoalMedal } from '../components/Icons'
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react'
 
-export type Celebration = { tag: string; title: string; text: string; btn?: string; stats?: [string, string | number][]; onBtn?: () => void; medal?: 'gold'; undo?: { label: string; run: () => void } }
-type UiCtx = { say: (m: string) => void; celebrate: (c: Celebration) => void }
-const Ctx = createContext<UiCtx>({ say: () => {}, celebrate: () => {} })
+export type Celebration = { tag: string; title: string; text: string; btn?: string; stats?: [string, string | number][]; onBtn?: () => void; medal?: 'gold'; undo?: { label: string; run: () => void }; view?: (close: () => void) => ReactNode } // view replaces the standard card
+type UiCtx = { say: (m: string) => void; celebrate: (c: Celebration) => void; celebrating: boolean }
+const Ctx = createContext<UiCtx>({ say: () => {}, celebrate: () => {}, celebrating: false })
 export const useUi = () => useContext(Ctx)
 
 const CC = ['#E2621F', '#F6B37E', '#FFD27A', '#C24E18', '#F59A5C', '#FFFFFF']
@@ -20,10 +20,11 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const close = () => { cel?.onBtn?.(); setQueue((q) => q.slice(1)) }
 
   return (
-    <Ctx.Provider value={{ say, celebrate }}>
+    <Ctx.Provider value={{ say, celebrate, celebrating: queue.length > 0 }}>
       {children}
       {toast && <div role="status" className="toast">{toast}</div>}
-      {cel && (
+      {cel?.view?.(close)}
+      {cel && !cel.view && (
         <div className="overlay" style={{ zIndex: 50, background: 'rgba(42,29,20,.55)', overflow: 'hidden' }} onClick={(e) => { if (e.target === e.currentTarget) setQueue((q) => q.slice(1)) }}>
           <div aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
             {Array.from({ length: 40 }, (_, i) => {

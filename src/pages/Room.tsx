@@ -58,6 +58,7 @@ export default function Room() {
     if (!hasName) { const n = nameDraft.trim(); if (!n) { say('Add your first name so the room knows who\u2019s here.'); return } if (user) setName(n); else setGuestName(n) }
     if (!intent.trim()) { say('Write one line about what you\u2019ll work on.'); return }
     setEndsAt(Date.now() + len * 60000); setStage('focus')
+    data.awardBadge('hello')
     try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission() } catch { /* ignore */ }
   }
   const finish = async (r: 'done' | 'part' | 'not') => {
