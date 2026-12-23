@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { supabase } from './supabase'
 import { useAuth } from './auth'
 import { useUi } from './ui'
-import { buildBadges, earnedBy, type Badge, type BadgeStats } from './badges'
+import { buildBadges, earnedBy, isLevelUp, type Badge, type BadgeStats } from './badges'
 import BadgeUnlock from '../components/BadgeUnlock'
 import MilestoneReached from '../components/MilestoneReached'
 import { add, applyRows, currentOf, milestonesOf, monthName, nextIdeas, openMonth, pick, reach, reachedOf, restart, waitingOf, type Milestone, type Row } from './milestones'
@@ -210,7 +210,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setEarned((e) => ({ ...e, ...fresh }))
     const won = buildBadges(null, fresh).filter((b) => b.on)
     if (won.length) celebrate({ tag: '', title: '', text: '', view: (close) => <BadgeUnlock badges={won} onClose={close} /> })
-  }, [userId, celebrate])
+    // New levels of a badge they already have get a quiet line, not the full screen.
+    const ups = [...new Set(Object.keys(fresh).filter(isLevelUp).map((k) => k.split('-')[0]))].filter((k) => !fresh[k])
+    if (ups.length) {
+      const b = buildBadges(null, { ...fresh, [ups[0]]: fresh[Object.keys(fresh)[0]] }).find((x) => x.key === ups[0])!
+      say(ups.length === 1 ? `${b.name} is now level ${b.level}.` : `${ups.length} badges went up a level.`)
+    }
+  }, [userId, celebrate, say])
   const awardBadge: Data['awardBadge'] = async (key) => { if (!earned[key]) await award([key]) }
   const checkBadges = useCallback(() => setBadgeTick((n) => n + 1), [])
 
