@@ -4,8 +4,10 @@ export type Room = { slug: string; name: string; description: string; focus: num
 export type Sched = { id: string; slug: string; title: string; description: string; starts_at: string; duration_min: number; visibility: 'public' | 'invite'; host_name: string; going: number; is_host: boolean; am_going: boolean }
 
 /** Minutes of break after a round. Keep in step with room_break_min() in the database. */
-export const breakFor = (focus: number) => (focus <= 25 ? 5 : focus <= 50 ? 10 : 15)
-export const LENGTHS = [{ name: 'Quick Start', focus: 25 }, { name: 'Deep Work', focus: 50 }, { name: 'Long Haul', focus: 90 }]
+export const breakFor = (focus: number) => (focus <= 10 ? 0 : focus <= 25 ? 5 : focus <= 50 ? 10 : 15)
+/** "25 min + 5 min break", or "10 min, no break". */
+export const lengthText = (focus: number) => `${focus} min${breakFor(focus) ? ` + ${breakFor(focus)} min break` : ', no break'}`
+export const LENGTHS = [{ name: 'Tiny Win', focus: 10 }, { name: 'Quick Start', focus: 25 }, { name: 'Deep Work', focus: 50 }, { name: 'Long Haul', focus: 90 }]
 
 // Rooms were renamed when they moved to a shared clock. Invite links sent before that still work.
 const OLD_SLUGS: Record<string, string> = { 'morning-deep-work': 'deep-work', 'evening-wind-down': 'deep-work', 'founders-focus-hour': 'long-haul', 'quick-25s': 'quick-start' }

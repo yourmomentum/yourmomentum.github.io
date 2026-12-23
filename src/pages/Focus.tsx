@@ -57,7 +57,7 @@ function Dashboard({ name }: { name: string }) {
           <section className="card col" style={{ gap: 12 }}>
             <span className="pill sm" style={{ alignSelf: 'flex-start' }}>Body doubling</span>
             <h2 className="h" style={{ fontSize: 'var(--fs-lg)', lineHeight: 1.2 }}>Want company while you work?</h2>
-            <div className="sub">Drop into a 25, 50 or 90 min room, share one line about what you're working on, and check out honestly when the timer rings.</div>
+            <div className="sub">Drop into a room for 10 to 90 minutes, share one line about what you're working on, and check out honestly when the timer rings.</div>
             <div className="row">
               <div style={{ display: 'flex' }}>{['#F6C9A6', '#E9A06D', '#FFD27A'].map((c, i) => <span key={c} style={{ width: 30, height: 30, borderRadius: '50%', background: c, border: '2px solid #fff', marginLeft: i ? -9 : 0 }} />)}</div>
               <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 700 }}>{total > 0 ? `${total} in rooms now` : 'Be the first in today'}</span>

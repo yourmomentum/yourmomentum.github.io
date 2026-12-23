@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useLobby } from '../lib/realtime'
-import { breakFor, downloadIcs, loadRoom, loadSession, roomSlug, sessionEnd, sessionLive, type Room, type Sched } from '../lib/rooms'
+import { downloadIcs, lengthText, loadRoom, loadSession, roomSlug, sessionEnd, sessionLive, type Room, type Sched } from '../lib/rooms'
 import { supabase } from '../lib/supabase'
 import { useUi } from '../lib/ui'
 import { fmtWhen } from '../lib/dates'
@@ -26,7 +26,7 @@ export function RoomInvite() {
       <span className="logo" style={{ width: 64, height: 64, borderRadius: '50%', fontSize: 26 }}>M</span>
       <div className="sub">You're invited to a co-working room</div>
       <h1 className="h" style={{ fontSize: 'var(--fs-page)' }}>{room.name}</h1>
-      <div className="sub">{n ? `${n} working now. ` : ''}{room.focus} min of focus, then a {room.brk} min break, on one shared clock. Text only, no cameras.</div>
+      <div className="sub">{n ? `${n} working now. ` : ''}{room.focus} min of focus, {room.brk ? `then a ${room.brk} min break` : 'no break'}, on one shared clock. Text only, no cameras.</div>
       {user ? <button className="btno" style={{ width: '100%' }} onClick={() => nav(`/rooms/${slug}`)}>Join the room</button> : (<>
         <button className="btno" style={{ width: '100%' }} onClick={() => nav(`/rooms/${slug}`)}>Join as a guest</button>
         <button className="btnl" style={{ width: '100%' }} onClick={() => nav(`/login?next=/rooms/${slug}`)}>Log in to join and save my sessions</button>
@@ -60,7 +60,7 @@ export function SessionInvite() {
       <span className="logo" style={{ width: 64, height: 64, borderRadius: '50%', fontSize: 26, background: 'linear-gradient(135deg,#FFE3C7,#F6B37E)', color: '#8F3712' }}>{(s.host_name || 'M')[0].toUpperCase()}</span>
       <div className="sub">{s.host_name || 'Someone'} invited you to</div>
       <h1 className="h" style={{ fontSize: 'var(--fs-page)' }}>{s.title}</h1>
-      <div style={{ fontWeight: 700 }}>{fmtWhen(s.starts_at)} · {s.duration_min} min + {breakFor(s.duration_min)} min break</div>
+      <div style={{ fontWeight: 700 }}>{fmtWhen(s.starts_at)} · {lengthText(s.duration_min)}</div>
       <div className="sub">{live ? `Happening now${counts[`s-${slug}`] ? `, ${counts[`s-${slug}`]} in the room` : ''}. ` : ''}{s.going} going. Share what you'll work on, focus together, then report back. Text only.</div>
       {over ? <div className="sub"><b>This session has finished.</b> You can still drop into an open room.</div> : (<>
         {live ? <button className="btno" style={{ width: '100%' }} onClick={() => nav(`/rooms/s-${slug}`)}>{user ? 'Join now' : 'Join now as a guest'}</button> : <div className="sub">The room opens 10 minutes before the start.</div>}
