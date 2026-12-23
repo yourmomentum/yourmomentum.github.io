@@ -16,12 +16,12 @@ export default function Layout() {
       <header className="topbar">
         <Link to="/" className="brand">
           <span className="logo">M</span>
-          <div><div style={{ fontWeight: 800, fontSize: 17 }}>Your Momentum</div><div className="when" style={{ fontSize: 12, color: '#8A7B6E', fontWeight: 600 }}>{MONTHS[now.getMonth()]} {now.getFullYear()} · Week {weekOfMonth(now)}</div></div>
+          <div className="brand-name"><div>Your Momentum</div><div className="when">{MONTHS[now.getMonth()]} {now.getFullYear()} · Week {weekOfMonth(now)}</div></div>
         </Link>
         <nav aria-label="Main" className="mainnav">
           {NAV.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}
         </nav>
-        <div className="row">
+        <div className="row top-right">
           {user && (
             <div className="stats" aria-label="Your stats">
               <span title="Streak"><Flame />{data.streak}d</span>
@@ -30,7 +30,7 @@ export default function Layout() {
             </div>
           )}
           {user
-            ? (isAnon ? <Link className="pill" to="/account" title="Keep your progress on every device">Save my account</Link> : <Link className="pill dark" to="/account" title="Your account">{displayName}</Link>)
+            ? (isAnon ? <Link className="pill" to="/account" title="Keep your progress on every device">Save my account</Link> : <Link className="pill dark" to="/account" title="Your account"><span className="cut">{displayName}</span></Link>)
             : <Link className="pill" to="/login">Log in</Link>}
         </div>
       </header>

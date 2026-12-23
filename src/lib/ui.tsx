@@ -41,11 +41,11 @@ export function UiProvider({ children }: { children: ReactNode }) {
           <div className="popin" role="dialog" aria-modal="true" aria-label="Celebration" style={{ position: 'relative', background: '#fff', borderRadius: 32, padding: '34px 30px 28px', maxWidth: 440, width: '100%', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center', marginTop: 60 }}>
             {cel.medal === 'gold' ? <div style={{ marginTop: -96 }}><GoalMedal size={124} /></div> : <svg width="120" height="132" viewBox="0 0 128 140" aria-hidden="true" style={{ marginTop: -96 }}><path d="M40 70 28 132l36-18 36 18-12-62z" fill="#C24E18" /><circle cx="64" cy="58" r="52" fill="#FFFFFF" /><circle cx="64" cy="58" r="46" fill="#E2621F" /><circle cx="64" cy="58" r="36" fill="none" stroke="#FFD6B5" strokeWidth="3" strokeDasharray="4 5" /><path d="M64 34c2 8 12 12 12 24a12 12 0 0 1-24 0c0-6 4-10 6-12 0 4 2 6 4 6 0-6-2-12 2-18z" fill="#FFFFFF" /></svg>}
             <span className="pill sm">{cel.tag}</span>
-            <h2 className="h" style={{ fontSize: 30, lineHeight: 1.1 }}>{cel.title}</h2>
-            <div className="sub" style={{ fontSize: 15 }}>{cel.text}</div>
+            <h2 className="h" style={{ fontSize: 'var(--fs-page)', lineHeight: 1.1 }}>{cel.title}</h2>
+            <div className="sub" style={{ fontSize: 'var(--fs-md)' }}>{cel.text}</div>
             {cel.stats && (
               <div style={{ display: 'grid', gridTemplateColumns: `repeat(${cel.stats.length}, minmax(0,1fr))`, gap: 8, width: '100%', margin: '4px 0' }}>
-                {cel.stats.map(([k, v]) => <div key={k} style={{ background: cel.medal ? '#FFFAEE' : '#FDF3EA', borderRadius: 16, padding: '12px 6px' }}><div style={{ fontSize: 22, fontWeight: 800 }}>{v}</div><div style={{ fontSize: 11, fontWeight: 600, color: '#6E6054' }}>{k}</div></div>)}
+                {cel.stats.map(([k, v]) => <div key={k} style={{ background: cel.medal ? '#FFFAEE' : '#FDF3EA', borderRadius: 16, padding: '12px 6px' }}><div style={{ fontSize: 'var(--fs-lg)', fontWeight: 800 }}>{v}</div><div style={{ fontSize: 'var(--fs-xs)', fontWeight: 600, color: '#6E6054' }}>{k}</div></div>)}
               </div>
             )}
             <button className="btno" style={{ width: '100%', marginTop: 6 }} onClick={close} autoFocus>{cel.btn || 'Keep the momentum'}</button>

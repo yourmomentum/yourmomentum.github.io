@@ -50,46 +50,46 @@ function ProgressInner() {
   return (
     <main className="page">
       <div className="page-head">
-        <div><h1 className="h">Progress &amp; Proof</h1><div className="sub" style={{ fontSize: 15 }}>Evidence that you're showing up and moving forward.</div></div>
+        <div><h1 className="h">Progress &amp; Proof</h1><div className="sub" style={{ fontSize: 'var(--fs-md)' }}>Evidence that you're showing up and moving forward.</div></div>
         <div className="row wrap"><span className="pill">Total momentum: {d.points} pts</span><button className="btno round" onClick={() => setWrap(true)}>Play my {now.getFullYear()} Wrapped</button></div>
       </div>
 
       <div className="grid-main" style={{ alignItems: 'stretch' }}>
         <section className="card col" style={{ gap: 14, minWidth: 0 }}>
-          <div className="row wrap between"><h2 className="h" style={{ fontSize: 20 }}>{MONTHS[now.getMonth()]} Momentum Heat Map</h2>
-            <span className="row" style={{ gap: 4, fontSize: 12, fontWeight: 700, color: '#8A7B6E' }}>Less {HC.slice(1).map((c) => <span key={c} style={{ width: 11, height: 11, borderRadius: 3, background: c }} />)} More</span></div>
+          <div className="row wrap between"><h2 className="h" style={{ fontSize: 'var(--fs-lg)' }}>{MONTHS[now.getMonth()]} Momentum Heat Map</h2>
+            <span className="row" style={{ gap: 4, fontSize: 'var(--fs-xs)', fontWeight: 700, color: '#8A7B6E' }}>Less {HC.slice(1).map((c) => <span key={c} style={{ width: 11, height: 11, borderRadius: 3, background: c }} />)} More</span></div>
           <div className="heat" role="img" aria-label={`Daily activity heat map for ${MONTHS[now.getMonth()]}`}>
             {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x, i) => <span key={i} className="dow">{x}</span>)}
             {heat.map((c) => <span key={c.key} title={c.label} style={{ background: c.blank ? 'transparent' : HC[c.lv], outline: c.key === ymd(now) ? '2px solid #2A1D14' : undefined }} />)}
           </div>
         </section>
         <section className="card receipt col" style={{ gap: 10 }}>
-          <div className="top"><h2 className="h" style={{ fontSize: 20 }}>Weekly Receipt</h2><span style={{ fontSize: 13, fontWeight: 800, color: '#B9481A' }}>{MON3[now.getMonth()]} Wk {weekOfMonth(now)}</span></div>
+          <div className="top"><h2 className="h" style={{ fontSize: 'var(--fs-lg)' }}>Weekly Receipt</h2><span style={{ fontSize: 'var(--fs-sm)', fontWeight: 800, color: '#B9481A' }}>{MON3[now.getMonth()]} Wk {weekOfMonth(now)}</span></div>
           <div className="line"><span>Micro-tasks completed</span><b>{d.week.tasks}</b></div>
           <div className="line"><span>Co-working sessions</span><b>{d.week.sessions}</b></div>
           <div className="line"><span>Active streak</span><b style={{ color: '#B9481A' }}>{d.streak} day{d.streak === 1 ? '' : 's'}</b></div>
           <div className="line"><span>Points earned</span><b>{d.week.points} pts</b></div>
-          <div style={{ marginTop: 'auto', textAlign: 'center', background: '#fff', border: '1px solid #F1E4D6', borderRadius: 14, padding: 12, fontSize: 14, fontWeight: 700 }}>{d.week.tasks + d.week.sessions > 0 ? 'You did more than you think this week.' : 'A fresh week. One tiny win gets it moving.'}</div>
+          <div style={{ marginTop: 'auto', textAlign: 'center', background: '#fff', border: '1px solid #F1E4D6', borderRadius: 14, padding: 12, fontSize: 'var(--fs-sm)', fontWeight: 700 }}>{d.week.tasks + d.week.sessions > 0 ? 'You did more than you think this week.' : 'A fresh week. One tiny win gets it moving.'}</div>
         </section>
       </div>
 
       <section className="card col" style={{ gap: 12 }}>
-        <div className="row wrap between"><h2 className="h" style={{ fontSize: 20 }}>{MONTHS[now.getMonth()]} recap</h2><span className="sub">compared with {month.prevName}</span></div>
+        <div className="row wrap between"><h2 className="h" style={{ fontSize: 'var(--fs-lg)' }}>{MONTHS[now.getMonth()]} recap</h2><span className="sub">compared with {month.prevName}</span></div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10 }}>
           {([['Active days', month.cur.days, month.prev.days], ['Micro-tasks', month.cur.tasks, month.prev.tasks], ['Room sessions', month.cur.sessions, month.prev.sessions], ['Points', month.cur.points, month.prev.points]] as const).map(([k, a, b]) => (
-            <div key={k} style={{ background: '#FDF3EA', borderRadius: 16, padding: '14px 16px' }}><div style={{ fontSize: 26, fontWeight: 800 }}>{a}</div><div className="row between"><span style={{ fontSize: 12, fontWeight: 700, color: '#6E6054' }}>{k}</span>{delta(a, b) && <span style={{ fontSize: 12, fontWeight: 800, color: a >= b ? '#1E7A4D' : '#8A7B6E' }}>{delta(a, b)}</span>}</div></div>
+            <div key={k} style={{ background: '#FDF3EA', borderRadius: 16, padding: '14px 16px' }}><div style={{ fontSize: 'var(--fs-xl)', fontWeight: 800 }}>{a}</div><div className="row between"><span style={{ fontSize: 'var(--fs-xs)', fontWeight: 700, color: '#6E6054' }}>{k}</span>{delta(a, b) && <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 800, color: a >= b ? '#1E7A4D' : '#8A7B6E' }}>{delta(a, b)}</span>}</div></div>
           ))}
         </div>
       </section>
 
       <div className="grid-2">
         <section className="card col" style={{ gap: 10 }}>
-          <h2 className="h" style={{ fontSize: 20 }}>Proof of Work Log</h2>
+          <h2 className="h" style={{ fontSize: 'var(--fs-lg)' }}>Proof of Work Log</h2>
           {d.activity.length === 0 && <div className="empty">Your wins will show up here. Tick off a task or finish a room session.</div>}
           {d.activity.slice(0, 8).map((l) => (
             <div key={l.id} className="soft-box row" style={{ gap: 10 }}>
-              <div className="grow"><div style={{ fontSize: 14, fontWeight: 700 }}>{l.what}</div><div className="sub" style={{ fontSize: 12 }}>{fmtWhen(l.created_at)}</div></div>
-              <span style={{ fontSize: 12, fontWeight: 800, color: '#B9481A', background: '#fff', border: '1px solid #F3D9C6', borderRadius: 99, padding: '4px 9px' }}>+{l.pts}</span>
+              <div className="grow"><div style={{ fontSize: 'var(--fs-sm)', fontWeight: 700 }}>{l.what}</div><div className="sub" style={{ fontSize: 'var(--fs-xs)' }}>{fmtWhen(l.created_at)}</div></div>
+              <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 800, color: '#B9481A', background: '#fff', border: '1px solid #F3D9C6', borderRadius: 99, padding: '4px 9px' }}>+{l.pts}</span>
             </div>
           ))}
         </section>

@@ -32,7 +32,7 @@ export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => v
     return (
       <div className="overlay" {...backdrop}>
         <div role="dialog" aria-modal="true" aria-label="Log in to schedule" className="card modal" style={{ textAlign: 'center' }}>
-          <h2 className="h" style={{ fontSize: 24 }}>Log in to host a session</h2>
+          <h2 className="h" style={{ fontSize: 'var(--fs-xl)' }}>Log in to host a session</h2>
           <div className="sub">Hosting needs an account so people know who invited them. Joining stays open to everyone.</div>
           <button className="btno" onClick={() => nav('/login?next=/rooms')}>Log in or sign up</button>
           <button className="btnl" onClick={onClose}>Not now</button>
@@ -56,7 +56,7 @@ export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => v
     return (
       <div className="overlay" {...backdrop}>
         <div role="dialog" aria-modal="true" aria-label="Your upcoming session" className="card modal">
-          <h2 className="h" style={{ fontSize: 24 }}>You already have one coming up</h2>
+          <h2 className="h" style={{ fontSize: 'var(--fs-xl)' }}>You already have one coming up</h2>
           <div className="my-line">{mine.title}<div className="sub">{fmtWhen(mine.starts_at)} · {mine.duration_min} min + {breakFor(mine.duration_min)} min break · {mine.going} going</div></div>
           <div className="sub">You can host one session at a time. Once it's finished, you can schedule the next.</div>
           <button className="btno" onClick={onClose}>Keep it</button>
@@ -83,7 +83,7 @@ export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => v
   return (
     <div className="overlay" {...backdrop}>
       <div role="dialog" aria-modal="true" aria-label="Schedule a session" className="card modal">
-        <h2 className="h" style={{ fontSize: 24 }}>Schedule a session</h2>
+        <h2 className="h" style={{ fontSize: 'var(--fs-xl)' }}>Schedule a session</h2>
         <label htmlFor="st" className="sub">Session name</label>
         <input id="st" className="field" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Sunday Planning Power Hour" maxLength={120} />
         <div className="eyebrow">Day</div>
@@ -97,7 +97,7 @@ export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => v
           <input aria-label="Pick a time" type="time" className="field" style={{ width: 'auto', padding: '7px 10px' }} value={time} onChange={(e) => e.target.value && setTime(e.target.value)} />
         </div>
         <div className="eyebrow">Length</div>
-        <div className="col" style={{ gap: 8 }}>{LENGTHS.map((l) => <button key={l.focus} type="button" aria-pressed={l.focus === len} className={`pick row between ${l.focus === len ? 'on' : ''}`} onClick={() => setLen(l.focus)}><span>{l.name}</span><span className="sub" style={{ fontSize: 13 }}>{l.focus} min + {breakFor(l.focus)} min break</span></button>)}</div>
+        <div className="col" style={{ gap: 8 }}>{LENGTHS.map((l) => <button key={l.focus} type="button" aria-pressed={l.focus === len} className={`pick row between ${l.focus === len ? 'on' : ''}`} onClick={() => setLen(l.focus)}><span>{l.name}</span><span className="sub" style={{ fontSize: 'var(--fs-sm)' }}>{l.focus} min + {breakFor(l.focus)} min break</span></button>)}</div>
         <div className="eyebrow">Who can join</div>
         <div className="row" style={{ gap: 8 }}>
           <button type="button" className={`chip ${vis === 'public' ? 'on' : ''}`} onClick={() => setVis('public')}>Anyone</button>

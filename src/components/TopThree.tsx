@@ -68,10 +68,10 @@ export default function TopThree() {
   const laterShelf = d.laterTasks.length > 0 && (
 
         <div className="col" style={{ gap: 8 }}>
-          <button className="btn-link" style={{ alignSelf: 'flex-start', color: '#6E6054', fontSize: 13 }} aria-expanded={showLater} onClick={() => setShowLater((x) => !x)}>{showLater ? '▾' : '▸'} Later shelf ({d.laterTasks.length})</button>
+          <button className="btn-link" style={{ alignSelf: 'flex-start', color: '#6E6054', fontSize: 'var(--fs-sm)' }} aria-expanded={showLater} onClick={() => setShowLater((x) => !x)}>{showLater ? '▾' : '▸'} Later shelf ({d.laterTasks.length})</button>
           {showLater && d.laterTasks.map((t) => (
             <div key={t.id} className="soft-box row" style={{ gap: 8, padding: '8px 12px' }}>
-              <span className="grow" style={{ fontSize: 14, fontWeight: 600 }}>{t.label}</span>
+              <span className="grow" style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>{t.label}</span>
               <button className="pill sm" onClick={async () => { if (await d.moveToToday(t)) say('Moved to today.') }}>Do today</button>
               <button className="icon-btn" onClick={() => d.deleteTask(t)} aria-label={`Delete "${t.label}"`}><Trash size={16} /></button>
             </div>
@@ -82,16 +82,16 @@ export default function TopThree() {
   if (allDone && !bonusMode) return (
     <section className="card col" style={{ gap: 14, minWidth: 0, background: 'linear-gradient(180deg, #F2FAF5 0%, #fff 70%)', borderColor: '#CDEBD9' }}>
       <div className="col" style={{ gap: 4 }}>
-        <span style={{ fontSize: 12, fontWeight: 800, color: '#1E6B45', textTransform: 'uppercase', letterSpacing: '.08em' }}>Today's Top {TOP} · all done</span>
-        <h2 className="h" style={{ fontSize: 28, color: '#155A39' }}>You're done for today.</h2>
-        <div className="sub" style={{ fontSize: 15 }}>Rest counts too. Tomorrow starts fresh with a new three.</div>
+        <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 800, color: '#1E6B45', textTransform: 'uppercase', letterSpacing: '.08em' }}>Today's Top {TOP} · all done</span>
+        <h2 className="h" style={{ fontSize: 'var(--fs-xl)', color: '#155A39' }}>You're done for today.</h2>
+        <div className="sub" style={{ fontSize: 'var(--fs-md)' }}>Rest counts too. Tomorrow starts fresh with a new three.</div>
       </div>
       <div className="col" style={{ gap: 6 }}>
         {list.map((t) => (
-          <div key={t.id} className="row" style={{ gap: 10, fontSize: 14, color: '#4E6B5A' }}>
+          <div key={t.id} className="row" style={{ gap: 10, fontSize: 'var(--fs-sm)', color: '#4E6B5A' }}>
             <span aria-hidden="true" style={{ width: 20, height: 20, borderRadius: '50%', background: '#1E7A4D', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}><Check size={12} /></span>
             <span className="grow" style={{ textDecoration: 'line-through', textDecorationColor: '#9CC8AF' }}>{t.label}</span>
-            <button className="btn-link" style={{ fontSize: 12, color: '#6E6054', minHeight: 24 }} onClick={() => d.toggleTask(t)} aria-label={`Mark "${t.label}" not done`}>Undo</button>
+            <button className="btn-link" style={{ fontSize: 'var(--fs-xs)', color: '#6E6054', minHeight: 24 }} onClick={() => d.toggleTask(t)} aria-label={`Mark "${t.label}" not done`}>Undo</button>
           </div>
         ))}
       </div>
@@ -105,7 +105,7 @@ export default function TopThree() {
   return (
     <section className="card col" style={{ gap: 12, minWidth: 0 }}>
       <div className="row wrap between">
-        <div><h2 className="h" style={{ fontSize: 28 }}>Today's Top 3</h2><div className="sub">Small, finishable wins that move your month forward ({Math.min(done, TOP)}/{TOP} done)</div></div>
+        <div><h2 className="h" style={{ fontSize: 'var(--fs-xl)' }}>Today's Top 3</h2><div className="sub">Small, finishable wins that move your month forward ({Math.min(done, TOP)}/{TOP} done)</div></div>
         {!allDone && <button className="pill" onClick={stuck}>Stuck? Next smallest step</button>}
       </div>
 
@@ -114,20 +114,20 @@ export default function TopThree() {
         const goal = d.goals.find((g) => g.id === t.goal_id)
         return (
           <div key={t.id} className={`task ${t.done_at ? 'done' : ''}`} style={{ alignItems: 'flex-start' }}>
-            <button className="box" style={{ marginTop: 2 }} onClick={() => d.toggleTask(t)} aria-label={t.done_at ? `Mark "${t.label}" not done` : `Mark "${t.label}" done`}><Check /></button>
+            <button className="box" style={{ marginTop: 0 }} onClick={() => d.toggleTask(t)} aria-label={t.done_at ? `Mark "${t.label}" not done` : `Mark "${t.label}" done`}><Check size={13} /></button>
             <span className="grow col" style={{ gap: 6, minWidth: 0 }}>
               <span className="label" style={{ cursor: 'pointer' }} onClick={() => d.toggleTask(t)}>{t.label}</span>
               <span className="row wrap" style={{ gap: 8 }}>
                 {goal && <span className="goaltag">{goal.title}</span>}
-                <span style={{ fontSize: 12, color: '#8A7B6E', fontWeight: 600 }}>~{t.mins} min</span>
-                {SRC[t.source] && !t.done_at && <span style={{ fontSize: 11, fontWeight: 800, color: '#8A7B6E', textTransform: 'uppercase', letterSpacing: '.06em' }}>{SRC[t.source]}</span>}
+                <span style={{ fontSize: 'var(--fs-xs)', color: '#8A7B6E', fontWeight: 600 }}>~{t.mins} min</span>
+                {SRC[t.source] && !t.done_at && <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 800, color: '#8A7B6E', textTransform: 'uppercase', letterSpacing: '.06em' }}>{SRC[t.source]}</span>}
               </span>
               {!t.done_at && (
                 <span className="row wrap task-actions">
-                  <button className="btn-link" style={{ fontSize: 13, minHeight: 30 }} onClick={() => d.swapTask(t)} aria-label={`Swap "${t.label}" for another slice`}>⇄ Swap</button>
-                  <button className="btn-link" style={{ fontSize: 13, minHeight: 30, color: '#6E6054' }} onClick={() => d.notToday(t)} aria-label={`Move "${t.label}" to tomorrow`}>Not today</button>
-                  <button className="btn-link" style={{ fontSize: 13, minHeight: 30, color: '#6E6054' }} onClick={() => setEditing(t.id)} aria-label={`Edit "${t.label}"`}>Edit</button>
-                  <button className="btn-link" style={{ fontSize: 13, minHeight: 30, color: '#6E6054' }} onClick={() => d.deleteTask(t)} aria-label={`Delete "${t.label}"`}>Delete</button>
+                  <button className="btn-link" style={{ fontSize: 'var(--fs-sm)', minHeight: 32 }} onClick={() => d.swapTask(t)} aria-label={`Swap "${t.label}" for another slice`}>⇄ Swap</button>
+                  <button className="btn-link" style={{ fontSize: 'var(--fs-sm)', minHeight: 32, color: '#6E6054' }} onClick={() => d.notToday(t)} aria-label={`Move "${t.label}" to tomorrow`}>Not today</button>
+                  <button className="btn-link" style={{ fontSize: 'var(--fs-sm)', minHeight: 32, color: '#6E6054' }} onClick={() => setEditing(t.id)} aria-label={`Edit "${t.label}"`}>Edit</button>
+                  <button className="btn-link" style={{ fontSize: 'var(--fs-sm)', minHeight: 32, color: '#6E6054' }} onClick={() => d.deleteTask(t)} aria-label={`Delete "${t.label}"`}>Delete</button>
                 </span>
               )}
             </span>

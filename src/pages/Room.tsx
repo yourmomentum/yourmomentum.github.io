@@ -158,20 +158,20 @@ function RoomView({ slug }: { slug: string }) {
         <div className="grid-2">
           <section className="card col" style={{ gap: 16 }}>
             {picking && mine ? <button className="btn-link" style={{ alignSelf: 'flex-start' }} onClick={() => setPicking(false)}>← Back to the room</button> : <Link to="/rooms" className="btn-link" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>← All rooms</Link>}
-            <h1 className="h" style={{ fontSize: 30, overflowWrap: 'anywhere' }}>{room.name}</h1>
+            <h1 className="h" style={{ fontSize: 'var(--fs-page)', overflowWrap: 'anywhere' }}>{room.name}</h1>
             <div className="row between wrap"><PhasePill phase={phase} now={now} /><span className="sub">{phase.kind === 'focus' ? `Ends ${fmtTime(new Date(phase.endsAt))}` : phase.kind === 'break' ? `Next round ${fmtTime(new Date(phase.endsAt))}` : ''}</span></div>
             <RoundBar focus={room.focus} brk={room.brk} done={elapsed(room, phase, now)} />
             {phase.kind === 'over' ? <><div className="sub">This session has finished. You can still drop into an open room.</div><Link className="btno" to="/rooms">See open rooms</Link></>
-              : !open ? <div className="sub" style={{ fontSize: 16 }}>Starts {fmtWhen(new Date(room.startsAt!).toISOString())}. The room opens 10 minutes before.</div>
+              : !open ? <div className="sub" style={{ fontSize: 'var(--fs-md)' }}>Starts {fmtWhen(new Date(room.startsAt!).toISOString())}. The room opens 10 minutes before.</div>
               : (
                 <form className="col" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); if (!busy) join() }}>
-                  {phase.kind === 'quiet' && <div className="sub" style={{ fontSize: 16 }}>Nobody's here yet, so you start the clock. Anyone who joins later lands in your round.</div>}
-                  {!hasName && <div className="col" style={{ gap: 7 }}><label htmlFor="gn" style={{ fontSize: 14, fontWeight: 700 }}>Your first name</label><input id="gn" className="field" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} maxLength={40} autoComplete="given-name" placeholder="So the room can cheer you on" /></div>}
-                  <div className="col" style={{ gap: 7 }}><label htmlFor="intent" style={{ fontSize: 14, fontWeight: 700 }}>What will you work on?</label><input id="intent" className="field" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="One line the room can see" maxLength={140} autoComplete="off" /></div>
+                  {phase.kind === 'quiet' && <div className="sub" style={{ fontSize: 'var(--fs-md)' }}>Nobody's here yet, so you start the clock. Anyone who joins later lands in your round.</div>}
+                  {!hasName && <div className="col" style={{ gap: 7 }}><label htmlFor="gn" style={{ fontSize: 'var(--fs-sm)', fontWeight: 700 }}>Your first name</label><input id="gn" className="field" value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} maxLength={40} autoComplete="given-name" placeholder="So the room can cheer you on" /></div>}
+                  <div className="col" style={{ gap: 7 }}><label htmlFor="intent" style={{ fontSize: 'var(--fs-sm)', fontWeight: 700 }}>What will you work on?</label><input id="intent" className="field" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="One line the room can see" maxLength={140} autoComplete="off" /></div>
                   {top3.length > 0 && <div className="col" style={{ gap: 8 }}><div className="sub">Or pick from your Top 3</div>{top3.map((t) => <button key={t.id} type="button" aria-pressed={draft.trim() === asLine(t.label)} className={`pick ${draft.trim() === asLine(t.label) ? 'on' : ''}`} onClick={() => setDraft(asLine(t.label))}>{t.label}</button>)}</div>}
                   <button className="btno" disabled={busy}>{phase.kind === 'focus' ? `Join for ${left} min` : phase.kind === 'quiet' ? `Start a ${room.focus} min round` : phase.kind === 'soon' ? 'Save my place' : 'I\u2019m in for the next round'}</button>
                   {back && <div className="sub" style={{ textAlign: 'center' }}>{back}</div>}
-                  {(!user || isAnon) && !picking && <div className="sub" style={{ fontSize: 13 }}>{user ? 'No account needed. Your sessions save on this device.' : <>Guests can join freely. <Link to={`/login?next=/rooms/${slug}`}>Log in</Link> to save sessions and earn badges.</>}</div>}
+                  {(!user || isAnon) && !picking && <div className="sub" style={{ fontSize: 'var(--fs-sm)' }}>{user ? 'No account needed. Your sessions save on this device.' : <>Guests can join freely. <Link to={`/login?next=/rooms/${slug}`}>Log in</Link> to save sessions and earn badges.</>}</div>}
                 </form>
               )}
           </section>
@@ -195,7 +195,7 @@ function RoomView({ slug }: { slug: string }) {
             {now < focusEnd ? <span className="phase focus">Finishing early</span> : <span className="phase break">{now < roundEnd ? 'Break started' : 'Round finished'}</span>}
             {now >= focusEnd && now < roundEnd && <span className="sub">{Math.floor(secs(roundEnd) / 60)}:{String(secs(roundEnd) % 60).padStart(2, '0')} left</span>}
           </div>
-          <div><h1 className="h" style={{ fontSize: 34 }}>Did you do it?</h1><div className="sub" style={{ fontSize: 16, marginTop: 6 }}>An honest answer is always a good answer.</div></div>
+          <div><h1 className="h" style={{ fontSize: 'var(--fs-page)' }}>Did you do it?</h1><div className="sub" style={{ fontSize: 'var(--fs-md)', marginTop: 6 }}>An honest answer is always a good answer.</div></div>
           {line}
           <button className="btno" style={{ background: '#1E7A4D' }} onClick={() => finish('done')}>Yes, done</button>
           {task && <div className="sub" style={{ textAlign: 'center', marginTop: -6 }}>This ticks it off your Top 3 too.</div>}
@@ -214,16 +214,16 @@ function RoomView({ slug }: { slug: string }) {
   const soon = view === 'wait' && mine!.start === room.startsAt
   return (
     <main className="page">
-      <div className="row between wrap"><h1 className="h" style={{ fontSize: 30, minWidth: 0, overflowWrap: 'anywhere' }}>{room.name}</h1>{focusing ? <span className="phase focus">{others.filter((o) => o.status === 'focus').length + (view === 'focus' ? 1 : 0)} focusing</span> : <span className="phase break">{soon ? 'Starting soon' : 'On a break'}</span>}</div>
+      <div className="row between wrap"><h1 className="h" style={{ fontSize: 'var(--fs-page)', minWidth: 0, overflowWrap: 'anywhere' }}>{room.name}</h1>{focusing ? <span className="phase focus">{others.filter((o) => o.status === 'focus').length + (view === 'focus' ? 1 : 0)} focusing</span> : <span className="phase break">{soon ? 'Starting soon' : 'On a break'}</span>}</div>
       <div className="grid-2">
         <div className="col" style={{ gap: 16 }}>
           <RoomStage kind={focusing ? 'focus' : 'break'} label={focusing ? 'Focus' : soon ? 'Starts in' : 'Break'} secs={secs(until)} total={(focusing ? mine!.focus : soon ? 10 : mine!.brk) * 60} foot={focusing ? `Break at ${fmtTime(new Date(focusEnd))}` : `${soon ? 'Starts' : 'Next round'} ${fmtTime(new Date(until))}`} others={others} />
           {view === 'break' && mine!.result && (
-            <div className="row" role="status" style={{ background: '#DDF3E6', color: '#155A39', borderRadius: 16, padding: '14px 18px', fontSize: 15, fontWeight: 700 }}>
-              <span className="grow">{RES[mine!.result][0]} {cheersForMe ? `${cheersForMe.from} cheered you on.` : RES[mine!.result][1]}{mine!.ticked ? <span style={{ display: 'block', fontSize: 14, fontWeight: 600, marginTop: 2 }}>Ticked off your Top 3 too, +{mine!.ticked} pts.</span> : null}</span>{user && <span style={{ whiteSpace: 'nowrap', fontWeight: 800 }}>+{PTS[mine!.result]} pts</span>}
+            <div className="row" role="status" style={{ background: '#DDF3E6', color: '#155A39', borderRadius: 16, padding: '14px 18px', fontSize: 'var(--fs-md)', fontWeight: 700 }}>
+              <span className="grow">{RES[mine!.result][0]} {cheersForMe ? `${cheersForMe.from} cheered you on.` : RES[mine!.result][1]}{mine!.ticked ? <span style={{ display: 'block', fontSize: 'var(--fs-sm)', fontWeight: 600, marginTop: 2 }}>Ticked off your Top 3 too, +{mine!.ticked} pts.</span> : null}</span>{user && <span style={{ whiteSpace: 'nowrap', fontWeight: 800 }}>+{PTS[mine!.result]} pts</span>}
             </div>
           )}
-          {view === 'wait' && <div style={{ background: '#DDF3E6', color: '#155A39', borderRadius: 16, padding: '14px 18px', fontSize: 15, fontWeight: 700 }}>{soon ? 'Your place is saved.' : 'You\u2019re in for the next round.'} It starts by itself.</div>}
+          {view === 'wait' && <div style={{ background: '#DDF3E6', color: '#155A39', borderRadius: 16, padding: '14px 18px', fontSize: 'var(--fs-md)', fontWeight: 700 }}>{soon ? 'Your place is saved.' : 'You\u2019re in for the next round.'} It starts by itself.</div>}
           {view !== 'break' && line}
           {view === 'break' && !user && (
             <div className="my-line col" style={{ gap: 10 }}><span>You joined as a guest</span><span className="sub">Log in to save this session to your Weekly Receipt and count it towards badges.</span><button className="btno" onClick={() => nav('/login?mode=signup&next=/progress')}>Log in to save</button></div>
@@ -234,8 +234,8 @@ function RoomView({ slug }: { slug: string }) {
             <div className="eyebrow">{focusing || soon ? 'In the room' : 'How the room did'}</div>
             {others.length === 0 && <div className="sub">It's just you for now, and that still counts. Bring a friend with the invite link.</div>}
             {others.map((p) => <Person key={p.key} p={p} onCheer={!focusing && p.did ? () => doCheer(p) : undefined} cheered={cheered[p.key]} />)}
-            {!focusing && cheers.map((c) => <div key={c.id} className="sub" style={{ fontSize: 13 }}><b style={{ color: '#2A1D14' }}>{c.from}</b> cheered {c.to}</div>)}
-            {focusing && others.length > 0 && <div className="sub" style={{ fontSize: 13 }}>Cheers open at the break, so focus time stays quiet.</div>}
+            {!focusing && cheers.map((c) => <div key={c.id} className="sub" style={{ fontSize: 'var(--fs-sm)' }}><b style={{ color: '#2A1D14' }}>{c.from}</b> cheered {c.to}</div>)}
+            {focusing && others.length > 0 && <div className="sub" style={{ fontSize: 'var(--fs-sm)' }}>Cheers open at the break, so focus time stays quiet.</div>}
             <button className="btn-link" style={{ alignSelf: 'flex-start' }} onClick={copyInvite}>Copy invite link</button>
           </section>
           {view === 'focus' && <button className="btnl" onClick={() => setEarly(true)}>I finished early</button>}
@@ -253,7 +253,7 @@ function Person({ p, onCheer, cheered }: { p: Member; onCheer?: () => void; chee
     <div className="row" style={{ gap: 12 }}>
       <Avatar name={p.name} />
       <div className="grow" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-        <div style={{ fontSize: 14, fontWeight: 700 }}>{p.name}{p.status === 'wait' && p.did ? <span className="sub"> · in for the next round</span> : null}</div>
+        <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 700 }}>{p.name}{p.status === 'wait' && p.did ? <span className="sub"> · in for the next round</span> : null}</div>
         <div className="sub">{p.did ? <>{p.did.intent} <span className={`how ${p.did.result}`}>{HOW[p.did.result]}</span></> : p.status === 'check' ? 'Checking out' : p.intent}</div>
       </div>
       {onCheer && <button className={`pill ${cheered ? 'on' : ''}`} style={{ minHeight: 44 }} onClick={onCheer} disabled={cheered} aria-label={`Cheer ${p.name}`}>{cheered ? 'Cheered' : 'Cheer'}</button>}

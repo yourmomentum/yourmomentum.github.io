@@ -13,8 +13,8 @@ export default function Account() {
   const save = async () => { if (!name.trim()) return; await setName(name); say('Saved.') }
   return (
     <main className="page" style={{ maxWidth: 560 }}>
-      <div className="card col" style={{ gap: 14, padding: 30 }}>
-        <h1 className="h" style={{ fontSize: 30 }}>Your account</h1>
+      <div className="card col" style={{ gap: 14, padding: 'clamp(18px, 6vw, 28px)' }}>
+        <h1 className="h" style={{ fontSize: 'var(--fs-page)' }}>Your account</h1>
         {isAnon
           ? <div className="sub">You're using Your Momentum without signing up. Everything saves on this device and in this browser.</div>
           : <div className="sub">{user.email}</div>}
@@ -26,7 +26,7 @@ export default function Account() {
             <b>Keep your progress on every device</b>
             <span className="sub">Add an email and password and your goals, streaks and badges come with you to your phone, laptop and anywhere else. Nothing you've done so far is lost.</span>
             <Link className="btno" to="/login?mode=signup&next=/">Save my account</Link>
-            <Link to="/login?next=/" style={{ fontSize: 14, fontWeight: 700, textAlign: 'center' }}>I already have an account</Link>
+            <Link to="/login?next=/" style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, textAlign: 'center', padding: '8px 0' }}>I already have an account</Link>
           </div>
         ) : (<>
           <button className="btnl" onClick={async () => { await supabase.auth.resetPasswordForEmail(user.email!, { redirectTo: appUrl('reset-password') }); say('Reset link sent to your email.') }}>Change my password</button>

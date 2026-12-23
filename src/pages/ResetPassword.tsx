@@ -29,9 +29,9 @@ export default function ResetPassword() {
 
   return (
     <main className="page" style={{ maxWidth: 520 }}>
-      <div className="card col" style={{ gap: 14, padding: 32 }}>
+      <div className="card col" style={{ gap: 14, padding: 'clamp(18px, 6vw, 28px)' }}>
         <span className="logo" style={{ alignSelf: 'center' }}>M</span>
-        <h1 className="h" style={{ fontSize: 30, textAlign: 'center' }}>Choose a new password</h1>
+        <h1 className="h" style={{ fontSize: 'var(--fs-page)', textAlign: 'center' }}>Choose a new password</h1>
         {!ready || (!user && !waited) ? <div className="sub" style={{ textAlign: 'center' }}>Checking your reset link…</div>
           : !user ? (<>
             <div className="sub" style={{ textAlign: 'center' }}>This reset link has expired or was opened on a different device. Request a fresh one and open it here.</div>
@@ -42,7 +42,7 @@ export default function ResetPassword() {
               <input id="np" className="field" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} minLength={6} required autoFocus />
               <label htmlFor="np2" className="sub">Type it again</label>
               <input id="np2" className="field" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} minLength={6} required />
-              {err && <div role="alert" style={{ background: '#FDE4DC', color: '#8F2A12', borderRadius: 14, padding: '12px 14px', fontSize: 14, fontWeight: 600 }}>{err}</div>}
+              {err && <div role="alert" style={{ background: '#FDE4DC', color: '#8F2A12', borderRadius: 14, padding: '12px 14px', fontSize: 'var(--fs-sm)', fontWeight: 600 }}>{err}</div>}
               <button className="btno" disabled={busy}>{busy ? 'Saving…' : 'Save new password'}</button>
             </form>
           )}

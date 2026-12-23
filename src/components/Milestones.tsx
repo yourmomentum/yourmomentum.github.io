@@ -20,7 +20,7 @@ export function MilestoneCard({ goal: g, onPick, onList, children }: { goal: Goa
   return (
     <article className="card col" style={{ gap: 14 }}>
       <div>
-        <div className="row between" style={{ fontSize: 14, fontWeight: 700, color: '#6E6054' }}><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{g.title}</span><span style={{ fontWeight: 800, color: '#B9481A' }}>{g.pct}%</span></div>
+        <div className="row between" style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, color: '#6E6054' }}><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{g.title}</span><span style={{ fontWeight: 800, color: '#B9481A' }}>{g.pct}%</span></div>
         <div className="bar" style={{ height: 7, marginTop: 8 }} role="progressbar" aria-valuenow={g.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${g.title} progress`}><div style={{ width: `${Math.max(g.pct, 3)}%` }} /></div>
       </div>
       <div className="milestone-box">
@@ -59,7 +59,7 @@ export function MilestoneList({ goal: g, onClose, onPick }: { goal: Goal; onClos
   return (
     <Modal label={`Milestones for ${g.title}`} onClose={onClose} head={<>
       <div className="sub" style={{ fontWeight: 700 }}>Milestones</div>
-      <h2 className="h" style={{ fontSize: 26, lineHeight: 1.15, overflowWrap: 'anywhere' }}>{g.title}</h2>
+      <h2 className="h" style={{ fontSize: 'var(--fs-xl)', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{g.title}</h2>
     </>}>
       <ol className="milestones">
         {reachedOf(ms).map((m) => <li key={m.month}><i className="done"><Check size={16} color="#1E7A4D" /></i><div><span>{name(m.month)}, reached</span><b>{m.title}</b></div></li>)}
@@ -95,7 +95,7 @@ export function MilestonePicker({ goal: g, pick, onClose }: { goal: Goal; pick: 
   const outside = () => { if (typed && own.trim()) say('Your milestone is still here. Save it or close to leave.'); else onClose() }
   return (
     <Modal label={smaller ? 'Make it smaller' : `Choose ${monthName(month)}’s milestone`} onClose={onClose} onOutside={outside}
-      head={<h2 className="h" style={{ fontSize: 26, lineHeight: 1.15 }}>{smaller ? `What would fit in ${monthName(month)}?` : `${monthName(month)}’s milestone`}</h2>}>
+      head={<h2 className="h" style={{ fontSize: 'var(--fs-xl)', lineHeight: 1.15 }}>{smaller ? `What would fit in ${monthName(month)}?` : `${monthName(month)}’s milestone`}</h2>}>
       <div className="sub">{smaller ? <>{monthName(cur.month)} was “{cur.title}”. {ideas.length ? 'Pick a smaller step, or write your own.' : 'What’s a smaller step?'}</> : 'Keep it small enough to finish in one month.'}</div>
       {ideas.length > 0 && <div className="col" style={{ gap: 10 }}>
         {ideas.map((x) => { const on = !own.trim() && choice === x; return <button key={x} type="button" className={`idea ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => { setChoice(x); setOwn('') }}>{x}</button> })}
