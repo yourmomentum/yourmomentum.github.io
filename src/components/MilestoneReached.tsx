@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { addMonths, monthName, thisMonth, type Milestone } from '../lib/milestones'
+import { monthName, thisMonth, type Milestone } from '../lib/milestones'
 import { Check } from './Icons'
 
 const CC = ['#FFFFFF', '#FFD27A', '#FFE3C7', '#8AD3A9']
-type Props = { milestone: Milestone; goal: string; count: number; month: string | null; idea: string; onAccept: () => Promise<void>; onChoose: () => void; onUndo: () => void; onClose: () => void }
+type Props = { milestone: Milestone; goal: string; count: number; month: string; idea: string; onAccept: () => Promise<void>; onChoose: () => void; onUndo: () => void; onClose: () => void }
 
-/** Full-screen moment for a reached milestone, with the next one ready to accept. month is null when next month is already done too. */
+/** Full-screen moment for a reached milestone, with the next one ready to accept. */
 export default function MilestoneReached({ milestone: m, goal, count, month, idea, onAccept, onChoose, onUndo, onClose }: Props) {
   const [busy, setBusy] = useState(false)
   useEffect(() => {
@@ -24,17 +24,11 @@ export default function MilestoneReached({ milestone: m, goal, count, month, ide
         <h2 className="h" style={{ fontSize: 'var(--fs-page)', lineHeight: 1.12, overflowWrap: 'anywhere' }}>{m.title}</h2>
         <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, overflowWrap: 'anywhere' }}>{count === 1 ? 'Your first milestone' : `That’s ${count} milestones`} towards “{goal}”.</div>
         <div className="card reached-next">
-          {month ? (<>
-            <div className="eyebrow" style={{ color: '#A83F14' }}>Up next, for {monthName(month)}</div>
-            <h3 className="h" style={{ fontSize: 'var(--fs-lg)', lineHeight: 1.2, overflowWrap: 'anywhere' }}>{idea || 'What’s the next small step?'}</h3>
-            {month > thisMonth() && <div className="sub">Start now, or enjoy the rest of {monthName(thisMonth())}.</div>}
-            {idea && <button className="btno" disabled={busy} autoFocus onClick={async () => { setBusy(true); await onAccept(); setBusy(false) }}>Sounds good</button>}
-            <div className="row"><button className="btnl grow" onClick={onChoose}>{idea ? 'Change it' : 'Choose it'}</button><button className="btnl plain grow" onClick={onClose}>Decide later</button></div>
-          </>) : (<>
-            <h3 className="h" style={{ fontSize: 'var(--fs-lg)', lineHeight: 1.2 }}>You’re a month ahead.</h3>
-            <div className="sub">Enjoy it. You can choose the next one from {monthName(addMonths(thisMonth(), 1))}.</div>
-            <button className="btno" autoFocus onClick={onClose}>Keep the momentum</button>
-          </>)}
+          <div className="eyebrow" style={{ color: '#A83F14' }}>Up next, for {monthName(month)}</div>
+          <h3 className="h" style={{ fontSize: 'var(--fs-lg)', lineHeight: 1.2, overflowWrap: 'anywhere' }}>{idea || 'What’s the next small step?'}</h3>
+          {month > thisMonth() && <div className="sub">Start now, or enjoy the rest of {monthName(thisMonth())}.</div>}
+          {idea && <button className="btno" disabled={busy} autoFocus onClick={async () => { setBusy(true); await onAccept(); setBusy(false) }}>Sounds good</button>}
+          <div className="row"><button className="btnl grow" onClick={onChoose}>{idea ? 'Change it' : 'Choose it'}</button><button className="btnl plain grow" onClick={onClose}>Decide later</button></div>
         </div>
         <button className="btn-link" style={{ color: '#fff', minHeight: 44 }} onClick={onUndo}>Not yet? Undo</button>
       </div>

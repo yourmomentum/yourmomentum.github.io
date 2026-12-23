@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useLobby } from '../lib/realtime'
 
 const FEATURES: [string, string][] = [
-  ['Yearly goals, 20-minute steps', 'Zoom out for clarity, zoom in to one small thing you can finish today.'],
+  ['Yearly goals, small steps', 'Zoom out for clarity, zoom in to one small thing you can finish today.'],
   ['Co-working rooms, text only', 'Share one line, focus together, check out honestly. No cameras, ever.'],
   ['Challenges and badges', 'Time-bound sprints, streaks and celebrations that make showing up feel good.'],
   ['Weekly receipts and a yearly Wrapped', 'See proof that you did more than you think.'],
