@@ -18,7 +18,7 @@ function BadgesInner() {
         <div>
           <Link to="/progress" className="btn-link" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>← Progress</Link>
           <h1 className="h">Your badges</h1>
-          <div className="sub" style={{ fontSize: 'var(--fs-md)' }}>Once you earn one, it’s yours for good.</div>
+          <div className="sub" style={{ fontSize: 'var(--fs-md)' }}>{badges.every((b) => b.on) ? 'You have the full set. Levels are there when you want more.' : 'Once you earn one, it’s yours for good.'}</div>
         </div>
         <div className="row" style={{ alignItems: 'baseline', gap: 8 }}><span style={{ fontSize: 'var(--fs-page)', fontWeight: 800, lineHeight: 1, color: '#C9531C' }}>{badges.filter((b) => b.on).length}</span><span style={{ fontSize: 'var(--fs-md)', fontWeight: 700, color: '#6E6054' }}>of {badges.length} earned</span></div>
       </div>
@@ -60,9 +60,21 @@ function Details({ badge, onClose }: { badge: Badge; onClose: () => void }) {
         <BadgeMedal badge={badge} size={124} />
         <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, color: '#6E6054' }}>{badge.family.name}</div>
         <h2 className="h" style={{ fontSize: 'var(--fs-xl)' }}>{badge.name}</h2>
-        <div className="sub" style={{ fontSize: 'var(--fs-md)' }}>{badge.desc}</div>
-        <div style={{ fontSize: 'var(--fs-md)', fontWeight: 800, color: '#B9481A' }}>{badge.status}</div>
-        {!badge.on && !!badge.pct && <BadgeBar badge={badge} />}
+        {badge.levels.length === 1 ? (<>
+          <div className="sub" style={{ fontSize: 'var(--fs-md)' }}>{badge.desc}</div>
+          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 800, color: '#B9481A' }}>{badge.status}</div>
+          {!badge.on && !!badge.pct && <BadgeBar badge={badge} />}
+        </>) : (
+          <ol className="badge-levels">
+            {badge.levels.map((l, i) => (
+              <li key={i} className={i < badge.level ? 'done' : i === badge.level ? 'next' : ''}>
+                <div className="row between" style={{ gap: 10 }}><b>Level {i + 1}</b><span>{l.status}</span></div>
+                <div className="sub" style={{ fontSize: 'var(--fs-sm)' }}>{l.desc}</div>
+                {i === badge.level && !!badge.pct && <BadgeBar badge={badge} />}
+              </li>
+            ))}
+          </ol>
+        )}
         <button className="btno round" style={{ width: '100%', marginTop: 10 }} onClick={onClose} autoFocus>Close</button>
       </div>
     </div>
