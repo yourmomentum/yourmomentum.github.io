@@ -283,6 +283,13 @@ button.sprint-tag { min-height: 40px; padding: 6px 16px; font-size: var(--fs-sm)
 .badge-tile .foot { margin-top: auto; padding-top: 6px; width: 100%; display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); font-weight: 700; color: var(--muted); }
 .badge-tile.on .foot { color: #1E6B45; }
 .badge-bar { height: 8px; width: 100%; border-radius: 99px; overflow: hidden; }
+.badge-levels { list-style: none; margin: 6px 0 0; padding: 0; width: 100%; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+.badge-levels li { border: 1px solid var(--line2); border-radius: 14px; padding: 10px 14px; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); color: var(--muted); }
+.badge-levels li.next { background: #FFF6EE; border-color: #F6D2B6; }
+.badge-levels li b { color: var(--ink); font-size: var(--fs-md); }
+.badge-levels li .row span { font-weight: 700; }
+.badge-levels li.done .row span { color: #1E6B45; }
+.badge-levels .badge-bar { margin-top: 4px; }
 .badge-bar span { display: block; height: 100%; border-radius: 99px; }
 .unlock { position: fixed; inset: 0; z-index: 50; background: radial-gradient(circle at 50% 32%, #E2752F 0 160px, #D3601F 161px 250px, #C9531C 251px); color: #fff; overflow-y: auto; }
 .unlock-in { position: relative; min-height: 100%; max-width: 420px; margin: 0 auto; padding: 48px 24px 32px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
