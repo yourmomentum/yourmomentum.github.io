@@ -6,7 +6,7 @@ import { useData } from '../lib/data'
 import { copyText, useHoldCelebrations, useUi } from '../lib/ui'
 import { useBackdrop } from '../lib/backdrop'
 import { addDays, DOW3, fmtWhen, ymd } from '../lib/dates'
-import { breakFor, LENGTHS, type Sched } from '../lib/rooms'
+import { LENGTHS, lengthText, type Sched } from '../lib/rooms'
 
 export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => void; onCreated?: () => void }) {
   const { user, displayName } = useAuth()
@@ -57,7 +57,7 @@ export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => v
       <div className="overlay" {...backdrop}>
         <div role="dialog" aria-modal="true" aria-label="Your upcoming session" className="card modal">
           <h2 className="h" style={{ fontSize: 'var(--fs-xl)' }}>You already have one coming up</h2>
-          <div className="my-line">{mine.title}<div className="sub">{fmtWhen(mine.starts_at)} · {mine.duration_min} min + {breakFor(mine.duration_min)} min break · {mine.going} going</div></div>
+          <div className="my-line">{mine.title}<div className="sub">{fmtWhen(mine.starts_at)} · {lengthText(mine.duration_min)} · {mine.going} going</div></div>
           <div className="sub">You can host one session at a time. Once it's finished, you can schedule the next.</div>
           <button className="btno" onClick={onClose}>Keep it</button>
           <button className="btnl" onClick={cancelMine} disabled={busy}>{sure ? 'Yes, cancel it for everyone' : 'Cancel this session'}</button>
@@ -97,7 +97,7 @@ export default function ScheduleSheet({ onClose, onCreated }: { onClose: () => v
           <input aria-label="Pick a time" type="time" className="field" style={{ width: 'auto', padding: '7px 10px' }} value={time} onChange={(e) => e.target.value && setTime(e.target.value)} />
         </div>
         <div className="eyebrow">Length</div>
-        <div className="col" style={{ gap: 8 }}>{LENGTHS.map((l) => <button key={l.focus} type="button" aria-pressed={l.focus === len} className={`pick row between ${l.focus === len ? 'on' : ''}`} onClick={() => setLen(l.focus)}><span>{l.name}</span><span className="sub" style={{ fontSize: 'var(--fs-sm)' }}>{l.focus} min + {breakFor(l.focus)} min break</span></button>)}</div>
+        <div className="col" style={{ gap: 8 }}>{LENGTHS.map((l) => <button key={l.focus} type="button" aria-pressed={l.focus === len} className={`pick row between ${l.focus === len ? 'on' : ''}`} onClick={() => setLen(l.focus)}><span>{l.name}</span><span className="sub" style={{ fontSize: 'var(--fs-sm)' }}>{lengthText(l.focus)}</span></button>)}</div>
         <div className="eyebrow">Who can join</div>
         <div className="row" style={{ gap: 8 }}>
           <button type="button" className={`chip ${vis === 'public' ? 'on' : ''}`} onClick={() => setVis('public')}>Anyone</button>

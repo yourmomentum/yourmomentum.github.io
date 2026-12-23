@@ -8,9 +8,12 @@ import { clientId, useRoom, type Member, type Result } from '../lib/realtime'
 import { appUrl } from '../lib/supabase'
 import { fmtTime, fmtWhen } from '../lib/dates'
 import { copyText, useUi } from '../lib/ui'
+import { playNow, planCues, setSound, soundOn, unlockSound } from '../lib/sounds'
+import { Speaker } from '../components/Icons'
 import { Avatar, Faces, PhasePill, RoomStage, RoundBar } from '../components/RoomBits'
 
 const MIN = 60000
+const LINGER = 5 * MIN // a room without a break still leaves time to see how everyone did, and cheer
 const SAVED = 'ym.round'
 // The round I'm in, or waiting for. did: how my last round went, shown while I wait for the next.
 // taskId: the Top 3 task my line came from. ticked: the points it gave when checking out finished it.
@@ -48,6 +51,7 @@ function RoomView({ slug }: { slug: string }) {
   const [nameDraft, setNameDraft] = useState(guestName)
   const [busy, setBusy] = useState(false)
   const [cheered, setCheered] = useState<Record<string, true>>({})
+  const [sound, setSoundState] = useState(soundOn())
   const [now, setNow] = useState(serverNow())
 
   useEffect(() => { loadRoom(slug).then(setRoom) }, [slug])
@@ -62,11 +66,19 @@ function RoomView({ slug }: { slug: string }) {
   const busyView = view === 'focus' || view === 'checkout'
   useEffect(() => { if (busyView) return hold() }, [busyView, hold])
 
+  // Chimes at the start, halfway and end of my round. They stop once I've checked out, and carry on if I open another page.
+  useEffect(() => {
+    if (!mine || mine.result) { planCues([]); return }
+    const end = mine.start + mine.focus * MIN
+    planCues([{ at: mine.start, chime: 'start' }, { at: (mine.start + end) / 2, chime: 'half' }, { at: end, chime: 'end' }])
+  }, [mine])
+
   // The round is over and I didn't stay for the next one.
-  useEffect(() => { if (mine?.result && now >= roundEnd) { setMine(null); setPicking(false); setCheered({}) } }, [mine, now, roundEnd])
+  const goneAt = roundEnd + (mine?.brk ? 0 : LINGER)
+  useEffect(() => { if (mine?.result && now >= goneAt) { setMine(null); setPicking(false); setCheered({}) } }, [mine, now, goneAt])
   const watching = view === 'focus' || view === 'wait' ? view : null
   useEffect(() => {
-    if (watching === 'focus') return () => notify('Time for a break. Did you do it?')
+    if (watching === 'focus') return () => notify('Time\u2019s up. Did you do it?')
     if (watching === 'wait') return () => notify('Your round is starting.')
   }, [watching])
 
@@ -112,6 +124,7 @@ function RoomView({ slug }: { slug: string }) {
     const line = draft.trim(), n = nameDraft.trim()
     if (!hasName && !n) { say('Add your first name so the room knows who\u2019s here.'); return }
     if (!line) { say('Write one line about what you\u2019ll work on.'); return }
+    unlockSound()
     setBusy(true)
     const c = await joinRound(slug)
     setBusy(false)
@@ -120,6 +133,7 @@ function RoomView({ slug }: { slug: string }) {
     const t = serverNow()
     setNow(t); setClock(c); setEarly(false); setPicking(false); setDraft('')
     setMine({ slug, start: c.start, focus: c.focus, brk: c.brk, intent: line, joinedAt: t, result: null, did: c.start > t ? did : null, taskId: data.todayTasks.find((x) => !x.done_at && asLine(x.label) === line)?.id })
+    if (c.start <= t) playNow('start')
     data.awardBadge('hello')
     try { if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission() } catch { /* ignore */ }
   }
@@ -139,7 +153,7 @@ function RoomView({ slug }: { slug: string }) {
       if (result === 'done' && first && !clearsTop3) celebrate({ tag: `Session complete · +${PTS.done} pts`, title: 'Intent delivered.', text: `"${mine.intent}" is done. That\u2019s what showing up looks like.`, btn: 'Love it' })
     } else localStorage.setItem(PENDING_KEY, JSON.stringify(p))
   }
-  const leave = async () => { await leaveRound(slug); setMine(null); nav('/rooms') }
+  const leave = async () => { planCues([]); await leaveRound(slug); setMine(null); nav('/rooms') }
   const pickAgain = () => { if (mine) setClock({ slug, focus: mine.focus, brk: mine.brk, start: mine.start }); setDraft(mine && !mine.result ? mine.intent : ''); setPicking(true) }
   const copyInvite = async () => { const url = appUrl(slug.startsWith('s-') ? `s/${slug.slice(2)}` : `r/${slug}`); const ok = await copyText(url); say(ok ? 'Invite link copied. Friends can join as guests.' : url) }
   const doCheer = (m: Member) => { cheer(m); setCheered((c) => ({ ...c, [m.key]: true })); say(`You cheered ${m.name}.`) }
@@ -152,7 +166,7 @@ function RoomView({ slug }: { slug: string }) {
     const left = minsLeft(phase, now)
     const open = doorsOpen(room.startsAt, now) && phase.kind !== 'over'
     const top3 = data.todayTasks.filter((t) => !t.done_at)
-    const back = room.startsAt ? null : phase.kind === 'focus' ? `Then a ${room.brk} min break together. The next full round starts at ${fmtTime(new Date(phase.endsAt + room.brk * MIN))}.` : null
+    const back = room.startsAt ? null : phase.kind === 'focus' && !room.brk ? 'No break in this room. Go again as often as you like.' : phase.kind === 'focus' ? `Then a ${room.brk} min break together. The next full round starts at ${fmtTime(new Date(phase.endsAt + room.brk * MIN))}.` : null
     return (
       <main className="page">
         <div className="grid-2">
@@ -212,12 +226,14 @@ function RoomView({ slug }: { slug: string }) {
   const focusing = now >= mine!.start && now < focusEnd
   const until = view === 'wait' ? mine!.start : focusing ? focusEnd : roundEnd
   const soon = view === 'wait' && mine!.start === room.startsAt
+  const noBreak = view === 'break' && !mine!.brk && !focusing // finished, with no break to count down
+  const toggleSound = () => { setSound(!sound); setSoundState(!sound) }
   return (
     <main className="page">
-      <div className="row between wrap"><h1 className="h" style={{ fontSize: 'var(--fs-page)', minWidth: 0, overflowWrap: 'anywhere' }}>{room.name}</h1>{focusing ? <span className="phase focus">{others.filter((o) => o.status === 'focus').length + (view === 'focus' ? 1 : 0)} focusing</span> : <span className="phase break">{soon ? 'Starting soon' : 'On a break'}</span>}</div>
+      <div className="row between wrap"><h1 className="h" style={{ fontSize: 'var(--fs-page)', minWidth: 0, overflowWrap: 'anywhere' }}>{room.name}</h1>{focusing ? <span className="phase focus">{others.filter((o) => o.status === 'focus').length + (view === 'focus' ? 1 : 0)} focusing</span> : <span className="phase break">{soon ? 'Starting soon' : noBreak ? 'Round finished' : 'On a break'}</span>}</div>
       <div className="grid-2">
         <div className="col" style={{ gap: 16 }}>
-          <RoomStage kind={focusing ? 'focus' : 'break'} label={focusing ? 'Focus' : soon ? 'Starts in' : 'Break'} secs={secs(until)} total={(focusing ? mine!.focus : soon ? 10 : mine!.brk) * 60} foot={focusing ? `Break at ${fmtTime(new Date(focusEnd))}` : `${soon ? 'Starts' : 'Next round'} ${fmtTime(new Date(until))}`} others={others} />
+          <RoomStage kind={focusing ? 'focus' : 'break'} done={noBreak} label={focusing ? 'Focus' : soon ? 'Starts in' : noBreak ? 'Round' : 'Break'} secs={secs(until)} total={(focusing ? mine!.focus : soon ? 10 : mine!.brk) * 60} foot={noBreak ? 'No break here' : focusing ? `${mine!.brk ? 'Break' : 'Ends'} at ${fmtTime(new Date(focusEnd))}` : `${soon ? 'Starts' : 'Next round'} ${fmtTime(new Date(until))}`} others={others} />
           {view === 'break' && mine!.result && (
             <div className="row" role="status" style={{ background: '#DDF3E6', color: '#155A39', borderRadius: 16, padding: '14px 18px', fontSize: 'var(--fs-md)', fontWeight: 700 }}>
               <span className="grow">{RES[mine!.result][0]} {cheersForMe ? `${cheersForMe.from} cheered you on.` : RES[mine!.result][1]}{mine!.ticked ? <span style={{ display: 'block', fontSize: 'var(--fs-sm)', fontWeight: 600, marginTop: 2 }}>Ticked off your Top 3 too, +{mine!.ticked} pts.</span> : null}</span>{user && <span style={{ whiteSpace: 'nowrap', fontWeight: 800 }}>+{PTS[mine!.result]} pts</span>}
@@ -235,11 +251,11 @@ function RoomView({ slug }: { slug: string }) {
             {others.length === 0 && <div className="sub">It's just you for now, and that still counts. Bring a friend with the invite link.</div>}
             {others.map((p) => <Person key={p.key} p={p} onCheer={!focusing && p.did ? () => doCheer(p) : undefined} cheered={cheered[p.key]} />)}
             {!focusing && cheers.map((c) => <div key={c.id} className="sub" style={{ fontSize: 'var(--fs-sm)' }}><b style={{ color: '#2A1D14' }}>{c.from}</b> cheered {c.to}</div>)}
-            {focusing && others.length > 0 && <div className="sub" style={{ fontSize: 'var(--fs-sm)' }}>Cheers open at the break, so focus time stays quiet.</div>}
-            <button className="btn-link" style={{ alignSelf: 'flex-start' }} onClick={copyInvite}>Copy invite link</button>
+            {focusing && others.length > 0 && <div className="sub" style={{ fontSize: 'var(--fs-sm)' }}>Cheers open {mine!.brk ? 'at the break' : 'when the round ends'}, so focus time stays quiet.</div>}
+            <div className="row between wrap"><button className="btn-link" onClick={copyInvite}>Copy invite link</button><button className="pill" aria-pressed={sound} onClick={toggleSound}><Speaker on={sound} /> Sound {sound ? 'on' : 'off'}</button></div>
           </section>
           {view === 'focus' && <button className="btnl" onClick={() => setEarly(true)}>I finished early</button>}
-          {view === 'break' && <button className="btno" onClick={pickAgain}>{focusing ? 'Pick another line' : 'I\u2019m in for the next round'}</button>}
+          {view === 'break' && <button className="btno" onClick={pickAgain}>{focusing ? 'Pick another line' : noBreak ? 'Go again' : 'I\u2019m in for the next round'}</button>}
           {view === 'wait' && <button className="btnl" onClick={pickAgain}>Change my line</button>}
           <button className="btnl plain" onClick={leave}>{view === 'break' ? 'Leave for now' : 'Leave the room'}</button>
         </div>

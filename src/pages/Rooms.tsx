@@ -4,7 +4,7 @@ import { supabase, appUrl } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { useLobby } from '../lib/realtime'
 import { copyText, useUi } from '../lib/ui'
-import { breakFor, downloadIcs, loadRooms, sessionLive, type Room, type Sched } from '../lib/rooms'
+import { downloadIcs, lengthText, loadRooms, sessionLive, type Room, type Sched } from '../lib/rooms'
 import { elapsed, fetchClocks, minsLeft, phaseOf, serverNow, type Clock } from '../lib/rounds'
 import { fmtWhen } from '../lib/dates'
 import { Calendar, Link as LinkIcon } from '../components/Icons'
@@ -47,11 +47,11 @@ export default function Rooms() {
   return (
     <main className="page">
       <div className="page-head">
-        <div><h1 className="h">Co-working</h1><div className="sub" style={{ fontSize: 'var(--fs-md)' }}>Three rooms, one shared clock in each. Text only, no cameras, ever.</div></div>
+        <div><h1 className="h">Co-working</h1><div className="sub" style={{ fontSize: 'var(--fs-md)' }}>Four rooms, one shared clock in each. Text only, no cameras, ever.</div></div>
         <button className="btno round" onClick={() => setSheet(true)}>+ Schedule a session</button>
       </div>
       <div className="eyebrow">Open rooms</div>
-      <div className="grid-cards">
+      <div className="grid-cards rooms">
         {rooms.map((r) => {
           const p = phaseOf(clocks[r.slug] ?? null, now), n = counts[r.slug] || 0, left = minsLeft(p, now)
           const quiet = p.kind === 'quiet'
@@ -79,7 +79,7 @@ export default function Rooms() {
             <div key={s.id} className="row wrap between" style={{ padding: '12px 0', borderBottom: '1px solid #F3E6D9' }}>
               <div style={{ minWidth: 200 }}>
                 <div style={{ fontSize: 'var(--fs-md)', fontWeight: 700 }}>{s.title} {live && <span className="live-dot" style={{ marginLeft: 6 }}>{counts[`s-${s.slug}`] || 0} live</span>}</div>
-                <div className="sub" style={{ fontSize: 'var(--fs-sm)' }}>{fmtWhen(s.starts_at)} · {s.duration_min} min + {breakFor(s.duration_min)} min break · {s.visibility === 'public' ? 'Public' : 'Invite only'} · {s.going} going{s.host_name ? ` · hosted by ${s.is_host ? 'you' : s.host_name}` : ''}</div>
+                <div className="sub" style={{ fontSize: 'var(--fs-sm)' }}>{fmtWhen(s.starts_at)} · {lengthText(s.duration_min)} · {s.visibility === 'public' ? 'Public' : 'Invite only'} · {s.going} going{s.host_name ? ` · hosted by ${s.is_host ? 'you' : s.host_name}` : ''}</div>
               </div>
               <div className="row wrap" style={{ gap: 6 }}>
                 {live && <Link className="pill dark" to={`/rooms/s-${s.slug}`}>Join now</Link>}
