@@ -1,72 +1,84 @@
 import { addDays, MONTHS, pad } from './dates'
 import { suggestPlan } from './suggest'
 
-/** One small step for one month. Only the current one and the next are ever planned; nothing is marked as missed. */
-export type Milestone = { month: string; title: string; reached_at: string | null } // month is "YYYY-MM"
-type HasMilestones = { milestones?: Milestone[]; month_focus: string }
+/** One stop on the way to a goal. A goal has a single list of them, and at most one is picked for a month at a time.
+ *  month is "YYYY-MM" for the picked one and for those reached (the month it counts for), and '' while it just waits on the list.
+ *  extra: reached without being the picked one. */
+export type Milestone = { month: string; title: string; reached_at: string | null; extra?: boolean }
+export type Row = { title: string; picked: boolean; was?: string } // a line in the goal form; was is its title before editing
+type HasMilestones = { milestones?: Milestone[]; month_focus: string; someday?: boolean }
 
 const key = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}`
 const later = (a: string, b: string) => (a > b ? a : b)
 export const thisMonth = () => key(new Date())
-// A milestone set in the last days of a month is for the next one, so nobody is asked about it days later.
+// A milestone picked in the last days of a month is for the next one, so nobody is asked about it days later.
 export const startMonth = () => key(addDays(new Date(), 5))
 export const addMonths = (m: string, n: number) => { const [y, mo] = m.split('-').map(Number); return key(new Date(y, mo - 1 + n, 1)) }
 export const monthName = (m: string) => MONTHS[Number(m.slice(5)) - 1]
 
-export function milestonesOf(g: HasMilestones): Milestone[] {
-  if (g.milestones?.length) return [...g.milestones].sort((a, b) => a.month.localeCompare(b.month))
-  return g.month_focus.trim() ? [{ month: startMonth(), title: g.month_focus, reached_at: null }] : []
-}
-export const reachedOf = (ms: Milestone[]) => ms.filter((m) => m.reached_at)
-export const currentOf = (ms: Milestone[]) => ms.find((m) => !m.reached_at)
-export const plannedOf = (ms: Milestone[]) => ms.filter((m) => !m.reached_at)[1]
+export const reachedOf = (ms: Milestone[]) => ms.filter((m) => m.reached_at).sort((a, b) => a.month.localeCompare(b.month) || a.reached_at!.localeCompare(b.reached_at!))
+export const currentOf = (ms: Milestone[]) => ms.find((m) => !m.reached_at && m.month)
+export const waitingOf = (ms: Milestone[]) => ms.filter((m) => !m.reached_at && !m.month)
 export const isOver = (m?: Milestone) => !!m && m.month < thisMonth()
 
-/** The month a new milestone would be for, or null when this month and next are both taken. */
+export function milestonesOf(g: HasMilestones): Milestone[] {
+  const ms = g.milestones ?? []
+  // A Someday goal's milestones have no month until it starts; month_focus says which one is first.
+  if (g.someday) return withFirst(ms.map((m) => (m.reached_at ? m : { ...m, month: '' })), g.month_focus, '')
+  // Only one is picked at a time. Goals saved before there was a list could have next month's planned too: that one waits on the list.
+  const cur = [...ms].filter((m) => !m.reached_at && m.month).sort((a, b) => a.month.localeCompare(b.month))[0]
+  return cur ? ms.map((m) => (m === cur || m.reached_at || !m.month ? m : { ...m, month: '' })) : withFirst(ms, ms.length ? '' : g.month_focus, startMonth())
+}
+const withFirst = (ms: Milestone[], title: string, month: string) => (title.trim() && !ms.some((m) => !m.reached_at && m.title === title) ? [{ month, title, reached_at: null }, ...ms] : ms)
+
+/** The month a newly picked milestone is for: this one, or the next once this month's pick is reached. */
 export function openMonth(ms: Milestone[]) {
-  const last = ms[ms.length - 1]
+  const last = reachedOf(ms).filter((m) => !m.extra).pop()
   const m = last ? later(addMonths(last.month, 1), startMonth()) : startMonth()
-  return m <= addMonths(thisMonth(), 1) ? m : null
+  const next = addMonths(thisMonth(), 1)
+  return m > next ? next : m
 }
 
-/** Unfinished milestones, moved so the first is for `from` or later and each has a month of its own. */
-function reschedule(ms: Milestone[], from: string) {
-  let at = from
+/** Ticks one off. It counts for the current month, unless it was the pick for a month that has just ended. */
+export function reach(ms: Milestone[], title: string, at = new Date().toISOString()) {
+  const cur = currentOf(ms), hit = find(ms, title)
   return ms.map((m) => {
-    if (m.reached_at) { at = later(at, addMonths(m.month, 1)); return m }
-    const month = later(m.month, at)
-    at = addMonths(month, 1)
-    return { ...m, month }
+    if (m !== hit) return m
+    const { extra: _, ...rest } = m
+    return { ...rest, reached_at: at, month: m === cur && isOver(cur) ? cur.month : thisMonth(), ...(m === cur ? {} : { extra: true }) }
   })
 }
+const find = (ms: Milestone[], title: string) => ms.find((m) => !m.reached_at && m.title === title)
 
-export function reach(ms: Milestone[], at = new Date().toISOString()) {
+export const add = (ms: Milestone[], title: string): Milestone[] => [...ms, { month: '', title, reached_at: null }]
+
+/** Makes one the current milestone, adding it if it's new. The one it replaces goes back to waiting on the list. */
+export function pick(ms: Milestone[], title: string) {
   const cur = currentOf(ms)
-  return cur ? reschedule(ms.map((m) => (m === cur ? { ...m, reached_at: at } : m)), startMonth()) : ms
+  if (cur?.title === title && !isOver(cur)) return ms
+  const month = cur && !isOver(cur) ? cur.month : openMonth(ms)
+  const list = find(ms, title) ? ms : add(ms, title), hit = find(list, title)
+  return list.map((m) => (m.reached_at ? m : { ...m, month: m === hit ? month : '' }))
 }
 
-/** Puts a title on the current milestone. A month that has ended starts afresh; an empty title removes it. */
-export function setCurrent(ms: Milestone[], title: string) {
-  const cur = currentOf(ms), t = title.trim()
-  if (!t) return ms.filter((m) => m !== cur)
-  if (!cur) return plan(ms, t)
-  if (cur.title === t) return ms
-  const next = ms.map((m) => (m === cur ? { ...m, title: t } : m))
-  return isOver(cur) ? reschedule(next, startMonth()) : next
-}
-
-/** Adds the next milestone, or renames it if it is already planned. */
-export function plan(ms: Milestone[], title: string) {
-  const next = currentOf(ms) ? plannedOf(ms) : undefined
-  if (next) return ms.map((m) => (m === next ? { ...m, title } : m))
-  const month = openMonth(ms)
-  return month ? [...ms, { month, title, reached_at: null }] : ms
+/** The goal form's list, applied to what is saved. Reached ones aren't in the form, so they stay as they are. */
+export function applyRows(ms: Milestone[], rows: Row[], someday = false) {
+  const cur = currentOf(ms), seen = new Set<string>()
+  const done = ms.filter((m) => m.reached_at)
+  const list = rows.map((r) => ({ ...r, title: r.title.trim() })).filter((r) => r.title && !seen.has(r.title) && seen.add(r.title))
+  const month = (r: Row) => {
+    if (!r.picked || someday) return ''
+    // Untouched, or reworded during its month: it keeps its month. A reworded one whose month ended starts afresh.
+    if (cur && (!isOver(cur) || (r.was === cur.title && r.title === cur.title))) return cur.month
+    return openMonth(ms)
+  }
+  return [...done, ...list.map((r) => ({ month: month(r), title: r.title, reached_at: null }))]
 }
 
 /** For a goal coming back from Someday or reopened: its month starts now, not when it was put away. */
-export function restart(ms: Milestone[], title: string) {
-  const next = title.trim() && !currentOf(ms) ? plan(ms, title.trim()) : ms.map((m) => (m === currentOf(ms) && title.trim() ? { ...m, title: title.trim() } : m))
-  return isOver(currentOf(next)) ? reschedule(next, startMonth()) : next
+export function restart(g: HasMilestones) {
+  const ms = milestonesOf(g), first = currentOf(ms)?.title ?? g.month_focus.trim()
+  return first && (!currentOf(ms) || isOver(currentOf(ms))) ? pick(ms, first) : ms
 }
 
 /** Smaller versions of a milestone: about half the first amount in it, this week's focus, then a single slice. */

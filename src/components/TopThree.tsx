@@ -61,7 +61,7 @@ export default function TopThree() {
   }
   const stuck = () => {
     const t = list.find((x) => !x.done_at)
-    say(t ? `Next smallest step: set a 5-minute timer and start "${t.label}". Just the first line.` : allDone ? 'All done today. Rest counts too.' : 'Add one tiny task. Something you could finish in 20 minutes.')
+    say(t ? `Next smallest step: set a 5-minute timer and start "${t.label}". Just the first line.` : allDone ? 'All done today. Rest counts too.' : 'Add one tiny task. Something you could finish in one sitting.')
   }
   const bonus = async () => { if (!(await d.fillOne('bonus'))) { setBonusMode(true); say('Add one bonus task below.') } }
 
@@ -119,7 +119,6 @@ export default function TopThree() {
               <span className="label" style={{ cursor: 'pointer' }} onClick={() => d.toggleTask(t)}>{t.label}</span>
               <span className="row wrap" style={{ gap: 8 }}>
                 {goal && <span className="goaltag">{goal.title}</span>}
-                <span style={{ fontSize: 'var(--fs-xs)', color: '#8A7B6E', fontWeight: 600 }}>~{t.mins} min</span>
                 {SRC[t.source] && !t.done_at && <span style={{ fontSize: 'var(--fs-xs)', fontWeight: 800, color: '#8A7B6E', textTransform: 'uppercase', letterSpacing: '.06em' }}>{SRC[t.source]}</span>}
               </span>
               {!t.done_at && (

@@ -5,11 +5,11 @@ import { useHoldCelebrations, useUi } from '../lib/ui'
 import { useBackdrop } from '../lib/backdrop'
 import RequireLogin from '../components/RequireLogin'
 import AchievedList from '../components/AchievedList'
-import { Check } from '../components/Icons'
+import { Check, Trash } from '../components/Icons'
 import SomedayList from '../components/SomedayList'
 import WhatNext from '../components/WhatNext'
 import { MilestoneCard, MilestoneList, MilestonePicker, type Pick } from '../components/Milestones'
-import { currentOf, isOver, milestonesOf, monthName, openMonth, thisMonth } from '../lib/milestones'
+import { currentOf, isOver, milestonesOf, monthName, openMonth, thisMonth, type Row } from '../lib/milestones'
 
 const AREAS = ['Career', 'Health', 'Finance', 'Learning', 'Creative', 'Wellbeing', 'Spirituality', 'Relationships', 'Home', 'Life']
 type View = 'Yearly' | 'Monthly' | 'Micro-tasks'
@@ -37,7 +37,7 @@ function GoalsInner() {
   return (
     <main className="page">
       <div className="page-head">
-        <div><h1 className="h">Goals</h1><div className="sub" style={{ fontSize: 'var(--fs-md)' }}>{view === 'Monthly' ? 'One small milestone for each goal, each month.' : 'Zoom out for yearly clarity, or zoom in to 20-minute steps.'}</div>{d.activeCount > 0 && <div className="sub" style={{ fontWeight: 700, marginTop: 4 }}>{d.activeCount > MAX_ACTIVE ? `${d.activeCount} active goals` : `${d.activeCount} of ${MAX_ACTIVE} active goals`}</div>}</div>
+        <div><h1 className="h">Goals</h1><div className="sub" style={{ fontSize: 'var(--fs-md)' }}>{view === 'Monthly' ? 'One milestone at a time for each goal. Tick off any others as you reach them.' : 'Zoom out for yearly clarity, or zoom in to one small step.'}</div>{d.activeCount > 0 && <div className="sub" style={{ fontWeight: 700, marginTop: 4 }}>{d.activeCount > MAX_ACTIVE ? `${d.activeCount} active goals` : `${d.activeCount} of ${MAX_ACTIVE} active goals`}</div>}</div>
         <div className="row wrap">
           <div className="seg">{(['Yearly', 'Monthly', 'Micro-tasks'] as View[]).map((v) => <button key={v} className={v === view ? 'on' : ''} onClick={() => setView(v)}>{v}</button>)}</div>
           <button className="btno round" onClick={() => setEditing(blank())}>+ Add goal</button>
@@ -46,7 +46,7 @@ function GoalsInner() {
       {!d.loading && d.goals.length === 0 && d.somedayGoals.length === 0 && (
         <div className="card empty" style={{ padding: 40 }}>
           <h2 className="h" style={{ fontSize: 'var(--fs-lg)', color: '#2A1D14' }}>What do you want to be true by the end of the year?</h2>
-          <p>Add one to three goals. We'll help you turn each into a small milestone for this month and 20-minute slices.</p>
+          <p>Add one to three goals. We'll help you turn each into a milestone for this month and small slices for today.</p>
           <button className="btno" onClick={() => setEditing(blank())}>Add my first goal</button>
         </div>
       )}
@@ -61,7 +61,7 @@ function GoalsInner() {
           const steps = g.steps.filter(Boolean)
           const cur = currentOf(milestonesOf(g))
           const over = view === 'Yearly' && isOver(cur)
-          const lvl = view === 'Yearly' ? [over ? `How did ${monthName(cur!.month)} go?` : milestoneLabel(cur?.month), cur?.title || 'Not set yet. Choose one under Monthly.'] : ['Next 20-minute slice', steps.find((s) => !addedToday(g, s)) || steps[0] || 'Add slices with Edit.']
+          const lvl = view === 'Yearly' ? [over ? `How did ${monthName(cur!.month)} go?` : milestoneLabel(cur?.month), cur?.title || 'Not set yet. Choose one under Monthly.'] : ['Next small step', steps.find((s) => !addedToday(g, s)) || steps[0] || 'Add slices with Edit.']
           const open = sliced[g.id] || view === 'Micro-tasks'
           const slices = open && steps.length > 0 && (
             <div className="col" style={{ gap: 8 }}>
@@ -70,7 +70,7 @@ function GoalsInner() {
                 return (
                   <div key={s} className="row between" style={{ borderTop: '1px solid #F3E6D9', paddingTop: 8 }}>
                     <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>{s}</span>
-                    <button className={`pill ${a ? 'on' : ''}`} disabled={a} onClick={async () => { const w = await d.addTask(s, { goal_id: g.id, mins: 20 }); if (w) say(w === 'today' ? 'Added to today\u2019s list.' : 'Your Top 3 is full, so it\u2019s on your Later shelf.') }}>{a ? 'Added' : 'Add to today'}</button>
+                    <button className={`pill ${a ? 'on' : ''}`} disabled={a} onClick={async () => { const w = await d.addTask(s, { goal_id: g.id }); if (w) say(w === 'today' ? 'Added to today\u2019s list.' : 'Your Top 3 is full, so it\u2019s on your Later shelf.') }}>{a ? 'Added' : 'Add to today'}</button>
                   </div>
                 )
               })}
@@ -78,7 +78,7 @@ function GoalsInner() {
           )
           const helper = (
             <div className="row" style={{ marginTop: 'auto' }}>
-              {view !== 'Micro-tasks' && <button className="btnl grow" onClick={() => setSliced((x) => ({ ...x, [g.id]: !x[g.id] }))}>{sliced[g.id] ? 'Hide slices' : '20-min slice helper'}</button>}
+              {view !== 'Micro-tasks' && <button className="btnl grow" onClick={() => setSliced((x) => ({ ...x, [g.id]: !x[g.id] }))}>{sliced[g.id] ? 'Hide slices' : 'Slice helper'}</button>}
               <button className="btnl plain" onClick={() => edit(g)}>Edit</button>
             </div>
           )
@@ -98,7 +98,7 @@ function GoalsInner() {
         })}
       </div>
       <div className="goal-lists"><SomedayList onEdit={edit} /><AchievedList /></div>
-      {listed && <MilestoneList goal={listed} onClose={() => setListId(null)} onPick={(pick) => { setListId(null); setPicking({ id: listed.id, pick }) }} />}
+      {listed && <MilestoneList goal={listed} onClose={() => setListId(null)} onChoose={() => { setListId(null); setPicking({ id: listed.id, pick: 'next' }) }} onSmaller={() => { setListId(null); setPicking({ id: listed.id, pick: 'smaller' }) }} />}
       {picking && picked && <MilestonePicker key={`${picking.id}-${picking.pick}`} goal={picked} pick={picking.pick} onClose={() => setPicking(null)} />}
       {next && <WhatNext onClose={() => setNext(false)} />}
       {editing && <GoalEditor goal={editing} onClose={() => setEditing(null)} />}
@@ -118,18 +118,27 @@ function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => voi
   const mine = useRef(new Set<string>()) // parts of the plan typed or picked by hand; suggestions never replace these
   const set = <K extends keyof Goal>(k: K, v: Goal[K]) => setG((x) => ({ ...x, [k]: v }))
   const mark = (part: string, v: string) => { if (v.trim()) mine.current.add(part); else mine.current.delete(part) }
-  const edit = (k: 'area' | 'month_focus' | 'week_focus', v: string) => { mark(k, v); set(k, v) }
+  const edit = (k: 'area' | 'week_focus', v: string) => { mark(k, v); set(k, v) }
+  const [rows, setRows] = useState<Row[]>(() => {
+    const ms = goal.id ? milestonesOf(goal as Goal).filter((m) => !m.reached_at) : []
+    return ms.length ? ms.map((m) => ({ title: m.title, was: m.title, picked: goal.someday ? m.title === goal.month_focus : !!m.month })) : [{ title: '', picked: true }]
+  })
+  const [touched, setTouched] = useState(false)
+  const setRow = (i: number, v: string) => { setTouched(true); if (rows[i].picked) mark('month_focus', v); setRows((x) => x.map((r, j) => (j === i ? { ...r, title: v } : r))) }
+  const pickRow = (i: number) => { setTouched(true); mark('month_focus', rows[i].title); setRows((x) => x.map((r, j) => ({ ...r, picked: j === i }))) }
+  const dropRow = (i: number) => { setTouched(true); if (rows[i].picked) mine.current.delete('month_focus'); setRows((x) => x.filter((_, j) => j !== i)) }
   const steps = g.steps || []
   const editStep = (i: number, v: string) => { mark(`step${i}`, v); set('steps', steps.map((x, j) => (j === i ? v : x))) }
   // Fills in a plan around whatever they wrote themselves.
   const fill = (p: Partial<Goal>) => {
     const kept = new Set(mine.current)
+    // A suggested milestone only ever goes on the picked line, or on a new one if none is picked.
+    if (!kept.has('month_focus') && p.month_focus !== undefined) setRows((x) => (x.some((r) => r.picked) ? x.map((r) => (r.picked ? { ...r, title: p.month_focus! } : r)) : [{ title: p.month_focus!, picked: true }, ...x]))
     setG((x) => {
       const old = x.steps || [], next = p.steps || []
       return {
         ...x,
         area: kept.has('area') ? x.area : p.area,
-        month_focus: kept.has('month_focus') ? x.month_focus : p.month_focus,
         week_focus: kept.has('week_focus') ? x.week_focus : p.week_focus,
         steps: Array.from({ length: Math.max(old.length, next.length) }, (_, i) => (kept.has(`step${i}`) ? old[i] : next[i] ?? old[i])),
       }
@@ -147,17 +156,18 @@ function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => voi
     return () => clearTimeout(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [g.title])
-  const again = () => { const v = variant + 1; setVariant(v); setBefore(g); suggest(v); say('Here’s another idea. Anything you typed yourself stays.') }
+  const again = () => { const v = variant + 1; setVariant(v); setBefore({ ...g, month_focus: rows.find((r) => r.picked)?.title ?? '' }); suggest(v); say('Here’s another idea. Anything you typed yourself stays.') }
   const undo = () => { if (before) fill(before); setBefore(null) }
-  const backdrop = useBackdrop(() => { if (g === goal) onClose(); else say('Your changes are still here. Save or cancel to close.') })
-  // The month this milestone is for. None when someone is already a month ahead, so there's nothing to write.
+  const backdrop = useBackdrop(() => { if (g === goal && !touched) onClose(); else say('Your changes are still here. Save or cancel to close.') })
+  // The month the picked one is for.
   const ms = goal.id && !goal.someday ? milestonesOf(goal as Goal) : []
-  const month = currentOf(ms)?.month ?? openMonth(ms)
+  const cur = currentOf(ms)
+  const month = cur && !isOver(cur) ? cur.month : openMonth(ms)
   const save = async () => {
     const title = (g.title || '').trim(); if (!title) { say('Give your goal a name first.'); return }
-    const where = await d.saveGoal({ ...g, title, steps: steps.map((s) => s.trim()).filter(Boolean) })
+    const where = await d.saveGoal({ ...g, title, steps: steps.map((s) => s.trim()).filter(Boolean) }, rows)
     if (!where) { say('Could not save that goal. Try again?'); return }
-    say(g.id ? 'Goal updated.' : where === 'someday' ? 'Saved to your Someday list.' : 'Goal added. Try the 20-min slice helper on it.'); onClose()
+    say(g.id ? 'Goal updated.' : where === 'someday' ? 'Saved to your Someday list.' : 'Goal added. Try the slice helper on it.'); onClose()
   }
   return (
     <div className="overlay" {...backdrop}>
@@ -184,13 +194,23 @@ function GoalEditor({ goal, onClose }: { goal: Partial<Goal>; onClose: () => voi
         )}
         <div className="eyebrow">Area</div>
         <div className="row wrap" style={{ gap: 8 }}>{AREAS.map((a) => <button key={a} type="button" className={`chip ${g.area === a ? 'on' : ''}`} onClick={() => edit('area', a)}>{a}</button>)}</div>
-        {month && (<>
-          <label htmlFor="gm" className="sub">{g.someday ? 'First milestone, small enough for one month' : milestoneLabel(month)}</label>
-          <input id="gm" className="field" value={g.month_focus || ''} onChange={(e) => edit('month_focus', e.target.value)} placeholder="e.g. Reconcile December spending" maxLength={200} />
-        </>)}
+        <div className="col" style={{ gap: 8 }} role="group" aria-labelledby="gm-h">
+          <div>
+            <div id="gm-h" className="sub">Mini milestones <span style={{ fontWeight: 500 }}>(optional)</span></div>
+            <div className="sub" style={{ fontSize: 'var(--fs-xs)' }}>{g.someday ? 'Stops along the way. Tap the circle by the one to start with.' : `Stops along the way. Tap the circle by the one for ${monthName(month)}.`}</div>
+          </div>
+          {rows.map((r, i) => (
+            <div key={i} className="row" style={{ gap: 6 }}>
+              <button type="button" className={`dot ${r.picked ? 'on' : ''}`} aria-pressed={r.picked} aria-label={g.someday ? `Start with milestone ${i + 1}` : `Milestone ${i + 1} for ${monthName(month)}`} onClick={() => pickRow(i)}><i /></button>
+              <input aria-label={`Milestone ${i + 1}`} className="field" value={r.title} onChange={(e) => setRow(i, e.target.value)} placeholder={['e.g. Save the first £500', 'e.g. Reach £1,000', 'e.g. Reach £2,500'][i] || 'Another stop on the way'} maxLength={200} />
+              {rows.length > 1 && <button type="button" className="icon-btn" aria-label={`Remove milestone ${i + 1}`} onClick={() => dropRow(i)}><Trash size={16} /></button>}
+            </div>
+          ))}
+          <button type="button" className="btn-link" style={{ alignSelf: 'flex-start' }} onClick={() => setRows((x) => [...x, { title: '', picked: x.length === 0 }])}>+ Add a mini milestone</button>
+        </div>
         <label htmlFor="gw" className="sub">This week's focus</label>
         <input id="gw" className="field" value={g.week_focus || ''} onChange={(e) => edit('week_focus', e.target.value)} placeholder="e.g. Review recurring subscriptions" maxLength={200} />
-        <div className="sub">20-minute slices (small steps you could do today)</div>
+        <div className="sub">Slices: what’s the next small step?</div>
         {steps.map((s, i) => <input key={i} aria-label={`Slice ${i + 1}`} className="field" value={s} onChange={(e) => editStep(i, e.target.value)} placeholder={['e.g. Export last month of transactions', 'e.g. Cancel one unused subscription', 'e.g. Set up a savings transfer'][i] || 'Another small step'} maxLength={200} />)}
         <button type="button" className="btn-link" style={{ alignSelf: 'flex-start' }} onClick={() => set('steps', [...steps, ''])}>+ Add another slice</button>
         {g.id && !g.someday && (<>
