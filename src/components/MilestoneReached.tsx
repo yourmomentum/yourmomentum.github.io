@@ -20,18 +20,18 @@ export default function MilestoneReached({ milestone: m, goal, count, month, ide
       </div>
       <div className="unlock-in" style={{ gap: 12 }}>
         <div className="popin reached-tick"><Check size={52} color="#C9531C" /></div>
-        <div style={{ fontSize: 16, fontWeight: 700 }}>{monthName(m.month)} milestone reached · +50 pts</div>
-        <h2 className="h" style={{ fontSize: 32, lineHeight: 1.12, overflowWrap: 'anywhere' }}>{m.title}</h2>
-        <div style={{ fontSize: 15, fontWeight: 600, overflowWrap: 'anywhere' }}>{count === 1 ? 'Your first milestone' : `That’s ${count} milestones`} towards “{goal}”.</div>
+        <div style={{ fontSize: 'var(--fs-md)', fontWeight: 700 }}>{monthName(m.month)} milestone reached · +50 pts</div>
+        <h2 className="h" style={{ fontSize: 'var(--fs-page)', lineHeight: 1.12, overflowWrap: 'anywhere' }}>{m.title}</h2>
+        <div style={{ fontSize: 'var(--fs-md)', fontWeight: 600, overflowWrap: 'anywhere' }}>{count === 1 ? 'Your first milestone' : `That’s ${count} milestones`} towards “{goal}”.</div>
         <div className="card reached-next">
           {month ? (<>
             <div className="eyebrow" style={{ color: '#A83F14' }}>Up next, for {monthName(month)}</div>
-            <h3 className="h" style={{ fontSize: 22, lineHeight: 1.2, overflowWrap: 'anywhere' }}>{idea || 'What’s the next small step?'}</h3>
+            <h3 className="h" style={{ fontSize: 'var(--fs-lg)', lineHeight: 1.2, overflowWrap: 'anywhere' }}>{idea || 'What’s the next small step?'}</h3>
             {month > thisMonth() && <div className="sub">Start now, or enjoy the rest of {monthName(thisMonth())}.</div>}
             {idea && <button className="btno" disabled={busy} autoFocus onClick={async () => { setBusy(true); await onAccept(); setBusy(false) }}>Sounds good</button>}
             <div className="row"><button className="btnl grow" onClick={onChoose}>{idea ? 'Change it' : 'Choose it'}</button><button className="btnl plain grow" onClick={onClose}>Decide later</button></div>
           </>) : (<>
-            <h3 className="h" style={{ fontSize: 22, lineHeight: 1.2 }}>You’re a month ahead.</h3>
+            <h3 className="h" style={{ fontSize: 'var(--fs-lg)', lineHeight: 1.2 }}>You’re a month ahead.</h3>
             <div className="sub">Enjoy it. You can choose the next one from {monthName(addMonths(thisMonth(), 1))}.</div>
             <button className="btno" autoFocus onClick={onClose}>Keep the momentum</button>
           </>)}

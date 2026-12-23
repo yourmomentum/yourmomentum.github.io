@@ -50,7 +50,7 @@ function AchievedDetail({ goal: g, onClose }: { goal: Goal; onClose: () => void 
     <Modal label={`Achieved goal: ${g.title}`} onClose={onClose} head={<GoalMedal size={72} />}>
       <div>
         <div className="sub" style={{ fontWeight: 700 }}>{g.area}</div>
-        <h2 className="h" style={{ fontSize: 26, lineHeight: 1.15, overflowWrap: 'anywhere' }}>{g.title}</h2>
+        <h2 className="h" style={{ fontSize: 'var(--fs-xl)', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{g.title}</h2>
       </div>
       {end && <div className="fact"><b>{end.getDate()} {MONTHS[end.getMonth()]} {end.getFullYear()}</b><span>date finished</span></div>}
       <div className="row" style={{ alignItems: 'stretch' }}>

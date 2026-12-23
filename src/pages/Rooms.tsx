@@ -47,7 +47,7 @@ export default function Rooms() {
   return (
     <main className="page">
       <div className="page-head">
-        <div><h1 className="h">Co-working</h1><div className="sub" style={{ fontSize: 15 }}>Three rooms, one shared clock in each. Text only, no cameras, ever.</div></div>
+        <div><h1 className="h">Co-working</h1><div className="sub" style={{ fontSize: 'var(--fs-md)' }}>Three rooms, one shared clock in each. Text only, no cameras, ever.</div></div>
         <button className="btno round" onClick={() => setSheet(true)}>+ Schedule a session</button>
       </div>
       <div className="eyebrow">Open rooms</div>
@@ -57,7 +57,7 @@ export default function Rooms() {
           const quiet = p.kind === 'quiet'
           return (
             <article key={r.slug} className="card col" style={{ gap: 14 }}>
-              <div className="row between wrap"><h2 className="h" style={{ fontSize: 21 }}>{r.name}</h2><PhasePill phase={p} now={now} /></div>
+              <div className="row between wrap"><h2 className="h" style={{ fontSize: 'var(--fs-lg)' }}>{r.name}</h2><PhasePill phase={p} now={now} /></div>
               <div className="sub">{r.description}</div>
               <RoundBar focus={r.focus} brk={r.brk} done={elapsed(r, p, now)} />
               {quiet ? <div className="sub">Nobody here yet. First one in starts the clock.</div>
@@ -71,15 +71,15 @@ export default function Rooms() {
         })}
       </div>
       <div className="eyebrow">Scheduled</div>
-      <div className="card" style={{ padding: '8px 22px' }}>
+      <div className="card" style={{ padding: '4px 18px' }}>
         {sched.length === 0 && <div className="empty">No sessions scheduled yet. Host one and invite a friend.</div>}
         {sched.map((s) => {
           const live = sessionLive(s)
           return (
-            <div key={s.id} className="row wrap between" style={{ padding: '14px 0', borderBottom: '1px solid #F3E6D9' }}>
+            <div key={s.id} className="row wrap between" style={{ padding: '12px 0', borderBottom: '1px solid #F3E6D9' }}>
               <div style={{ minWidth: 200 }}>
-                <div style={{ fontSize: 16, fontWeight: 700 }}>{s.title} {live && <span className="live-dot" style={{ marginLeft: 6 }}>{counts[`s-${s.slug}`] || 0} live</span>}</div>
-                <div className="sub" style={{ fontSize: 13 }}>{fmtWhen(s.starts_at)} · {s.duration_min} min + {breakFor(s.duration_min)} min break · {s.visibility === 'public' ? 'Public' : 'Invite only'} · {s.going} going{s.host_name ? ` · hosted by ${s.is_host ? 'you' : s.host_name}` : ''}</div>
+                <div style={{ fontSize: 'var(--fs-md)', fontWeight: 700 }}>{s.title} {live && <span className="live-dot" style={{ marginLeft: 6 }}>{counts[`s-${s.slug}`] || 0} live</span>}</div>
+                <div className="sub" style={{ fontSize: 'var(--fs-sm)' }}>{fmtWhen(s.starts_at)} · {s.duration_min} min + {breakFor(s.duration_min)} min break · {s.visibility === 'public' ? 'Public' : 'Invite only'} · {s.going} going{s.host_name ? ` · hosted by ${s.is_host ? 'you' : s.host_name}` : ''}</div>
               </div>
               <div className="row wrap" style={{ gap: 6 }}>
                 {live && <Link className="pill dark" to={`/rooms/s-${s.slug}`}>Join now</Link>}

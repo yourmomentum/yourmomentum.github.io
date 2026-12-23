@@ -58,21 +58,21 @@ export default function Wrapped({ onClose }: { onClose: () => void }) {
     <div className="overlay" style={{ zIndex: 48, background: '#24170F' }}>
       <div role="dialog" aria-modal="true" aria-label={`Your ${year} Wrapped`} style={{ width: '100%', maxWidth: 420, display: 'flex', flexDirection: 'column', gap: 14, color: '#fff' }}>
         <div style={{ display: 'grid', gridTemplateColumns: `repeat(${slides.length}, minmax(0,1fr))`, gap: 5 }}>{slides.map((_, k) => <span key={k} style={{ height: 4, borderRadius: 2, background: k <= i ? '#fff' : '#5C4636' }} />)}</div>
-        <div className="row between" style={{ fontSize: 13, fontWeight: 700, color: '#E9D8C8' }}><span>Your {year} in momentum</span><button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 0, color: '#fff', fontSize: 22, minHeight: 36, minWidth: 36 }}>×</button></div>
-        <div key={i} className="hero popin" style={{ minHeight: 460, borderRadius: 32, padding: '30px 26px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="row between" style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, color: '#E9D8C8' }}><span>Your {year} in momentum</span><button onClick={onClose} aria-label="Close" style={{ background: 'none', border: 0, color: '#fff', fontSize: 22, minHeight: 44, minWidth: 44 }}>×</button></div>
+        <div key={i} className="hero popin" style={{ minHeight: 'min(430px, 62dvh)', borderRadius: 32, padding: '30px 26px', display: 'flex', flexDirection: 'column', gap: 14 }}>
           <span aria-hidden="true" style={{ position: 'absolute', right: -60, top: -60, width: 220, height: 220, borderRadius: '50%', background: 'rgba(255,255,255,.08)' }} />
-          <div style={{ fontSize: 16, fontWeight: 700, color: '#FFE3C7' }}>{s.kicker}</div>
-          <div style={{ fontSize: 'clamp(44px, 14vw, 62px)', fontWeight: 800, letterSpacing: '-.04em', lineHeight: 0.95, overflowWrap: 'anywhere' }}>{s.big}</div>
-          <div style={{ fontSize: 18, fontWeight: 600, lineHeight: 1.4 }}>{s.text}</div>
+          <div style={{ fontSize: 'var(--fs-md)', fontWeight: 700, color: '#FFE3C7' }}>{s.kicker}</div>
+          <div style={{ fontSize: 'clamp(40px, 12vw, 52px)', fontWeight: 800, letterSpacing: '-.04em', lineHeight: 0.95, overflowWrap: 'anywhere' }}>{s.big}</div>
+          <div style={{ fontSize: 'var(--fs-lg)', fontWeight: 600, lineHeight: 1.4 }}>{s.text}</div>
           {s.medals && <div className="col" style={{ gap: 10, marginTop: 'auto' }}>{s.medals.map((m) => (
-            <div key={m.id} className="row" style={{ gap: 14, background: '#FFF8E8', color: '#2A1D14', borderRadius: 18, padding: '12px 14px' }}><GoalMedal size={44} /><div style={{ minWidth: 0, overflowWrap: 'anywhere' }}><div style={{ fontSize: 16, fontWeight: 800, lineHeight: 1.25 }}>{m.title}</div><div style={{ fontSize: 13, fontWeight: 600, color: '#6B4700' }}>{m.when}</div></div></div>
+            <div key={m.id} className="row" style={{ gap: 14, background: '#FFF8E8', color: '#2A1D14', borderRadius: 18, padding: '12px 14px' }}><GoalMedal size={44} /><div style={{ minWidth: 0, overflowWrap: 'anywhere' }}><div style={{ fontSize: 'var(--fs-md)', fontWeight: 800, lineHeight: 1.25 }}>{m.title}</div><div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: '#6B4700' }}>{m.when}</div></div></div>
           ))}</div>}
-          <div className="row wrap" style={{ gap: 8, marginTop: s.medals ? 0 : 'auto' }}>{s.chips.map((c) => <span key={c} style={{ background: 'rgba(255,255,255,.18)', borderRadius: 99, padding: '8px 13px', fontSize: 13, fontWeight: 700 }}>{c}</span>)}</div>
+          <div className="row wrap" style={{ gap: 8, marginTop: s.medals ? 0 : 'auto' }}>{s.chips.map((c) => <span key={c} style={{ background: 'rgba(255,255,255,.18)', borderRadius: 99, padding: '8px 13px', fontSize: 'var(--fs-sm)', fontWeight: 700 }}>{c}</span>)}</div>
         </div>
         <div className="row">
-          <button onClick={() => setI(Math.max(0, i - 1))} style={{ flex: 1, background: 'none', border: '1.5px solid #5C4636', color: '#fff', borderRadius: 16, minHeight: 48, fontSize: 14, fontWeight: 700 }}>← Back</button>
-          <button onClick={share} style={{ flex: 1, background: 'none', border: '1.5px solid #5C4636', color: '#fff', borderRadius: 16, minHeight: 48, fontSize: 14, fontWeight: 700 }}>Share</button>
-          <button onClick={() => (i >= slides.length - 1 ? onClose() : setI(i + 1))} style={{ flex: 1.4, background: '#fff', border: 0, color: '#B9481A', borderRadius: 16, minHeight: 48, fontSize: 14, fontWeight: 800 }}>{i >= slides.length - 1 ? 'Done' : 'Next →'}</button>
+          <button onClick={() => setI(Math.max(0, i - 1))} style={{ flex: 1, background: 'none', border: '1.5px solid #5C4636', color: '#fff', borderRadius: 16, minHeight: 48, fontSize: 'var(--fs-sm)', fontWeight: 700 }}>← Back</button>
+          <button onClick={share} style={{ flex: 1, background: 'none', border: '1.5px solid #5C4636', color: '#fff', borderRadius: 16, minHeight: 48, fontSize: 'var(--fs-sm)', fontWeight: 700 }}>Share</button>
+          <button onClick={() => (i >= slides.length - 1 ? onClose() : setI(i + 1))} style={{ flex: 1.4, background: '#fff', border: 0, color: '#B9481A', borderRadius: 16, minHeight: 48, fontSize: 'var(--fs-sm)', fontWeight: 800 }}>{i >= slides.length - 1 ? 'Done' : 'Next →'}</button>
         </div>
       </div>
     </div>

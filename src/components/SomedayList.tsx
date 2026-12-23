@@ -48,13 +48,13 @@ function SomedayDetail({ goal: g, room, onClose, onEdit }: { goal: Goal; room: n
   return (
     <Modal label={`Someday goal: ${g.title}`} onClose={onClose} head={<>
       <div className="sub" style={{ fontWeight: 700 }}>{g.area} · Someday</div>
-      <h2 className="h" style={{ fontSize: 26, lineHeight: 1.15, overflowWrap: 'anywhere' }}>{g.title}</h2>
+      <h2 className="h" style={{ fontSize: 'var(--fs-xl)', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{g.title}</h2>
     </>}>
-      {g.month_focus && <div className="soft-box"><div className="eyebrow" style={{ fontSize: 11 }}>First milestone</div><div style={{ fontSize: 15, fontWeight: 700, marginTop: 4 }}>{g.month_focus}</div></div>}
+      {g.month_focus && <div className="soft-box"><div className="eyebrow" style={{ fontSize: 'var(--fs-xs)' }}>First milestone</div><div style={{ fontSize: 'var(--fs-md)', fontWeight: 700, marginTop: 4 }}>{g.month_focus}</div></div>}
       <div className="sub">{g.pct > 0 ? `${g.pct}% done so far.` : 'Not started yet.'} {status}</div>
       {swapping && room === 0 ? (
         <div className="col" style={{ gap: 10 }}>
-          <b style={{ fontSize: 14 }}>Which goal should wait instead?</b>
+          <b style={{ fontSize: 'var(--fs-sm)' }}>Which goal should wait instead?</b>
           <div className="row wrap" style={{ gap: 8 }}>
             {d.activeGoals.map((x) => <button key={x.id} className="chip" style={{ textAlign: 'left', overflowWrap: 'anywhere', maxWidth: '100%' }} disabled={busy} onClick={() => start(x)}>{x.title}</button>)}
           </div>
