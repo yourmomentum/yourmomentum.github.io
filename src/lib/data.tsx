@@ -6,6 +6,8 @@ import { buildBadges, earnedBy, isLevelUp, type Badge, type BadgeStats } from '.
 import BadgeUnlock from '../components/BadgeUnlock'
 import MilestoneReached from '../components/MilestoneReached'
 import { add, applyRows, currentOf, milestonesOf, monthName, nextIdeas, openMonth, pick, reach, reachedOf, restart, waitingOf, type Milestone, type Row } from './milestones'
+import { catchUp, MAX_PCT, nextGain } from './progress'
+import { assignColours, NONE, PALETTE, type Colour } from './colours'
 import { addDays, parseYmd, startOfWeek, today, took, ymd } from './dates'
 
 export type Goal = { id: string; area: string; title: string; pct: number; month_focus: string; week_focus: string; milestones?: Milestone[]; steps: string[]; year: number; archived: boolean; someday: boolean; finished_at: string | null; created_at: string }
@@ -13,10 +15,6 @@ export type Task = { id: string; goal_id: string | null; label: string; mins: nu
 export const TOP = 3
 // Unfinished goals someone can work on at once. Extras wait on the Someday list; finished goals don't take a place.
 export const MAX_ACTIVE = 5
-// Each finished task moves its goal by 1%. Only the person can call a goal 100% done, so tasks stop at 99.
-const TASK_GAIN = 1
-const TASK_GAIN_MAX = 99
-export type GoalGain = { week: number; tasks: number; today: number }
 export type Activity = { id: string; kind: string; what: string; pts: number; meta: Record<string, unknown>; created_at: string }
 export type Challenge = { id: string; name: string; description: string; days_target: number; started_on: string; completed_at: string | null; created_at: string }
 export type RoomSession = { id: string; room_slug: string; room_name: string; intent: string; length_min: number; result: 'done' | 'part' | 'not'; created_at: string }
@@ -37,7 +35,8 @@ type Data = {
   awardBadge: (key: string) => Promise<void> // for badges earned by a moment, not a total
   checkBadges: () => void
   week: { tasks: number; sessions: number; points: number }
-  goalGains: Record<string, GoalGain>
+  goalSteps: Record<string, number> // tasks finished this week, by goal
+  colourOf: (goalId?: string | null) => Colour
   addTask: (label: string, opts?: { goal_id?: string | null; mins?: number; source?: Task['source'] }) => Promise<'today' | 'later' | null>
   swapTask: (t: Task) => Promise<void>
   notToday: (t: Task) => Promise<void>
@@ -92,8 +91,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const goalsFull = activeCount >= MAX_ACTIVE
   const latest = useRef<Goal[]>([]) // for actions that run later, such as from a celebration
   useEffect(() => { latest.current = allGoals }, [allGoals])
-  const goalPct = useRef<Record<string, number>>({}) // latest percentages, so quick ticks in a row all count
-  useEffect(() => { goalPct.current = Object.fromEntries(allGoals.map((g) => [g.id, g.pct])) }, [allGoals])
+  const [colours, setColours] = useState<Record<string, number>>(() => { try { return JSON.parse(localStorage.getItem('ym.colours') || '{}') } catch { return {} } })
+  const activeIds = activeGoals.map((g) => g.id).join()
+  // Kept on this device, so a goal doesn't change colour when another one is finished or put away.
+  useEffect(() => { if (activeIds) setColours((c) => ({ ...c, ...assignColours(activeIds.split(','), c) })) }, [activeIds])
+  useEffect(() => { localStorage.setItem('ym.colours', JSON.stringify(colours)) }, [colours])
+  const live = useMemo(() => assignColours(activeIds ? activeIds.split(',') : [], colours), [activeIds, colours])
+  const colourOf = useCallback((id?: string | null) => PALETTE[live[id ?? '']] ?? NONE, [live])
   const [tasks, setTasks] = useState<Task[]>([])
   const [activity, setActivity] = useState<Activity[]>([])
   const [sessions, setSessions] = useState<RoomSession[]>([])
@@ -113,7 +117,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       supabase.from('room_sessions').select('*').gte('created_at', yearStart).order('created_at', { ascending: false }),
       supabase.from('challenges').select('*').order('created_at', { ascending: false }).limit(1),
     ])
-    setGoals((g.data as Goal[]) || [])
+    const list = (g.data as Goal[]) || []
+    const behind = list.flatMap((x) => { const now = catchUp(x); return now ? [{ id: x.id, ...now }] : [] })
+    setGoals(list.map((x) => ({ ...x, ...behind.find((b) => b.id === x.id) })))
+    behind.forEach(({ id, ...now }) => { supabase.from('goals').update(now).eq('id', id).then(() => {}) })
     setTasks((t.data as Task[]) || [])
     setActivity((a.data as Activity[]) || [])
     setSessions((s.data as RoomSession[]) || [])
@@ -184,19 +191,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [tasks, sessions, activity])
 
-  // How far finished tasks moved each goal this week. The gain is stored on the activity row, so undoing a task takes it back.
-  const goalGains = useMemo(() => {
-    const ws = startOfWeek().getTime()
-    const out: Record<string, GoalGain> = {}
+  const goalSteps = useMemo(() => {
+    const ws = startOfWeek().getTime(), out: Record<string, number> = {}
     activity.forEach((a) => {
-      const id = a.meta?.goal_id, gain = Number(a.meta?.gain) || 0
-      if (a.kind !== 'task' || typeof id !== 'string' || gain <= 0 || new Date(a.created_at).getTime() < ws) return
-      const g = (out[id] ??= { week: 0, tasks: 0, today: 0 })
-      g.week += gain; g.tasks++
-      if (ymd(new Date(a.created_at)) === todayStr) g.today += gain
+      const id = a.meta?.goal_id
+      if (a.kind === 'task' && typeof id === 'string' && new Date(a.created_at).getTime() >= ws) out[id] = (out[id] ?? 0) + 1
     })
     return out
-  }, [activity, todayStr])
+  }, [activity])
 
   const badges = useMemo(() => buildBadges(badgeStats, earned), [badgeStats, earned])
   const userId = user?.id
@@ -317,20 +319,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return true
   }
 
-  const moveGoal = async (id: string, pct: number) => {
-    goalPct.current[id] = pct
-    setGoals((gs) => gs.map((g) => (g.id === id ? { ...g, pct } : g)))
-    await supabase.from('goals').update({ pct }).eq('id', id)
-  }
-  // Removes a task's activity entry, along with the progress it gave its goal.
   const undoActivity = async (t: Task) => {
     const row = activity.find((a) => a.kind === 'task' && a.meta?.task_id === t.id)
     if (!row) return
     setActivity((a) => a.filter((x) => x.id !== row.id))
     await supabase.from('activity').delete().eq('id', row.id)
-    const id = row.meta?.goal_id, gain = Number(row.meta?.gain) || 0
-    const now = typeof id === 'string' ? goalPct.current[id] : undefined
-    if (typeof id === 'string' && gain > 0 && now !== undefined && now < 100) await moveGoal(id, Math.max(0, now - gain))
   }
 
   const toggleTask: Data['toggleTask'] = async (t) => {
@@ -339,15 +332,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setTasks((ts) => ts.map((x) => (x.id === t.id ? { ...x, done_at } : x)))
     await supabase.from('tasks').update({ done_at }).eq('id', t.id)
     if (done) {
-      const now = t.goal_id ? goalPct.current[t.goal_id] : undefined
-      const gain = now === undefined ? 0 : Math.max(0, Math.min(TASK_GAIN, TASK_GAIN_MAX - now))
-      if (t.goal_id && now !== undefined && gain > 0) await moveGoal(t.goal_id, now + gain)
-      const { data } = await supabase.from('activity').insert({ kind: 'task', what: t.label, pts: t.pts, meta: { task_id: t.id, ...(t.goal_id ? { goal_id: t.goal_id, gain } : {}) } }).select().single()
+      const { data } = await supabase.from('activity').insert({ kind: 'task', what: t.label, pts: t.pts, meta: { task_id: t.id, ...(t.goal_id ? { goal_id: t.goal_id } : {}) } }).select().single()
       if (data) setActivity((a) => [data as Activity, ...a])
       const after = todayTasks.map((x) => (x.id === t.id ? { ...x, done_at } : x))
       const left = after.filter((x) => !x.done_at).length
-      if (after.length === TOP && left === 0) celebrate({ tag: `Top ${after.length} complete · +${after.reduce((s, x) => s + x.pts, 0)} pts`, title: 'All done. Today counts.', text: 'Your month just moved forward, and your streak is safe.', btn: 'Keep the momentum' })
-      else say(t.source === 'bonus' ? `Bonus round done! +${t.pts} pts.` : `+${t.pts} pts${gain ? `, and your goal moved up ${gain}%` : ''}. Nice one!${left ? ` ${left} to go.` : ''}`)
+      if (after.length === TOP && left === 0) celebrate({ tag: `Top ${after.length} complete, +${after.reduce((s, x) => s + x.pts, 0)} pts`, title: 'All done. Today counts.', text: 'Three small steps forward, and your streak is safe.', btn: 'Keep the momentum' })
+      else say(t.source === 'bonus' ? `Bonus round done! +${t.pts} pts.` : `+${t.pts} pts. Nice one!${left ? ` ${left} to go.` : ''}`)
       await logWin({ auto: true })
     } else {
       await undoActivity(t)
@@ -399,8 +389,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }
 
   const saveGoal: Data['saveGoal'] = async (g, rows) => {
-    // Only finishGoal takes a goal to 100.
-    const body = { area: g.area || 'Life', title: g.title, pct: Math.min(g.pct ?? 0, TASK_GAIN_MAX), week_focus: g.week_focus ?? '', steps: g.steps ?? [] }
+    // Progress isn't set here: reaching milestones moves it, and finishGoal completes it.
+    const body = { area: g.area || 'Life', title: g.title, week_focus: g.week_focus ?? '', steps: g.steps ?? [] }
     if (g.id) {
       const old = latest.current.find((x) => x.id === g.id)
       const list = old ? listed(applyRows(milestonesOf(old), rows, old.someday), rows, old.someday) : {}
@@ -419,8 +409,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const dated = (milestones: Milestone[]) => ({ milestones, month_focus: currentOf(milestones)?.title ?? '' })
   // A Someday goal's milestones have no month yet, so month_focus is what remembers the picked one.
   const listed = (ms: Milestone[], rows: Row[], someday: boolean) => (someday ? { milestones: ms, month_focus: rows.find((x) => x.picked)?.title.trim() ?? '' } : dated(ms))
-  const saveMilestones = async (id: string, ms: Milestone[]) => {
-    const body = dated(ms)
+  const saveMilestones = async (id: string, ms: Milestone[], pct?: number) => {
+    const body = { ...dated(ms), ...(pct === undefined ? {} : { pct }) }
     const { error } = await supabase.from('goals').update(body).eq('id', id)
     if (error) { say('Could not save that milestone. Try again?'); return false }
     latest.current = latest.current.map((g) => (g.id === id ? { ...g, ...body } : g))
@@ -446,22 +436,23 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (!g || !hit || reaching.current) return
     reaching.current = true
     try {
-      const after = reach(before, title)
-      if (!(await saveMilestones(id, after))) return
-      const month = after[before.indexOf(hit)].month
+      const at = before.indexOf(hit), gain = nextGain(g)
+      const after = reach(before, title).map((m, i) => (i === at ? { ...m, gain } : m))
+      if (!(await saveMilestones(id, after, g.pct + gain))) return
+      const month = after[at].month
       const { data } = await supabase.from('activity').insert({ kind: 'milestone', what: `Milestone reached: ${title}`, pts: 50, meta: { goal_id: id, month, title } }).select().single()
       const row = data as Activity | null
       if (row) setActivity((a) => [row, ...a])
       // Puts this one back as it was. Anything else changed on the list since stays.
       const undo = async () => {
         const now = latest.current.find((x) => x.id === id)
-        if (now && (await saveMilestones(id, milestonesOf(now).map((m) => (m.reached_at && m.title === title ? hit : m))))) await dropMilestoneRow(id, title, row)
+        if (now && (await saveMilestones(id, milestonesOf(now).map((m) => (m.reached_at && m.title === title ? hit : m)), Math.max(0, now.pct - gain)))) await dropMilestoneRow(id, title, row)
       }
       // Only this month's pick gets the full-screen moment. The others are ticked off quietly.
       if (hit !== currentOf(before)) { say(`Ticked off in ${monthName(month)}. +50 pts.`, { label: 'Undo', run: undo }); return }
       const idea = waitingOf(after)[0]?.title ?? nextIdeas(g.title, after)[0] ?? ''
       celebrate({ tag: '', title: '', text: '', view: (close) => (
-        <MilestoneReached milestone={{ ...hit, month }} goal={g.title} count={reachedOf(after).length} month={openMonth(after)} idea={idea} onClose={close}
+        <MilestoneReached milestone={{ ...hit, month }} goal={{ ...g, milestones: after, pct: g.pct + gain }} colour={colourOf(id)} count={reachedOf(after).length} month={openMonth(after)} idea={idea} onClose={close}
           onAccept={async () => { if (await pickMilestone(id, idea)) close() }}
           onChoose={() => { close(); onChoose() }} onUndo={() => { undo(); close() }} />
       ) })
@@ -478,7 +469,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
     const g = latest.current.find((x) => x.id === id)
     if (!g) return
     const ms = milestonesOf(g).map((m) => (m.reached_at === was.reached_at && m.title === was.title ? { month: '', title: m.title, reached_at: null } : m))
-    if (await saveMilestones(id, ms)) { await dropMilestoneRow(id, was.title); say('Back on your list.') }
+    if (await saveMilestones(id, ms, Math.max(0, g.pct - (was.gain ?? 0)))) { await dropMilestoneRow(id, was.title); say('Back on your list.') }
   }
 
   const taskCount: Data['taskCount'] = async (ids) => {
@@ -496,7 +487,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const { data, error } = await supabase.from('goals').update({ pct: 100, finished_at: new Date().toISOString() }).eq('id', id).select().single()
       if (error || !data) { say('Could not mark that complete. Try again?'); return }
       const done = data as Goal
-      const from = goalPct.current[id] ?? g.pct
+      const from = g.pct
       const [act, count] = await Promise.all([
         supabase.from('activity').insert({ kind: 'goal', what: `Goal complete: ${g.title}`, pts: 100, meta: { goal_id: id, from } }).select().single(),
         taskCount([id]),
@@ -504,7 +495,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setGoals((gs) => gs.map((x) => (x.id === id ? done : x)))
       if (act.data) setActivity((a) => [act.data as Activity, ...a])
       celebrate({
-        tag: 'Goal complete · +100 pts', title: 'You finished it.', text: `“${g.title}” is done. Take a moment. That was a year-sized thing.`, medal: 'gold',
+        tag: 'Goal complete, +100 pts', title: 'You finished it.', text: `“${g.title}” is done. Take a moment. That was a year-sized thing.`, medal: 'gold',
         stats: [...(count ? [[count === 1 ? 'task done' : 'tasks done', count] as [string, number]] : []), ['from start to finish', took(new Date(done.created_at), new Date(done.finished_at!))]],
         btn: 'I did that', onBtn: onNext, undo: { label: 'Not finished yet? Undo', run: () => { unfinish(id, from) } },
       })
@@ -521,7 +512,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }
   const reopenGoal: Data['reopenGoal'] = async (id) => {
     if (goalsFull) { say(`You already have ${MAX_ACTIVE} active goals. Move one to Someday to reopen this.`); return false }
-    const from = Number(activity.find((a) => a.kind === 'goal' && a.meta?.goal_id === id)?.meta?.from ?? TASK_GAIN_MAX)
+    const from = Number(activity.find((a) => a.kind === 'goal' && a.meta?.goal_id === id)?.meta?.from ?? MAX_PCT)
     if (!(await unfinish(id, from))) return false
     const g = latest.current.find((x) => x.id === id)
     if (g) await saveMilestones(id, restart(g))
@@ -586,7 +577,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setChallenge({ ...challenge, completed_at })
       const next = challenge.days_target < 7 ? 7 : challenge.days_target < 14 ? 14 : 30
       celebrate({
-        tag: 'Challenge complete · +50 pts', title: `${challenge.days_target} days in a row. You did that.`, text: 'This is what momentum feels like.',
+        tag: 'Challenge complete, +50 pts', title: `${challenge.days_target} days in a row. You did that.`, text: 'This is what momentum feels like.',
         stats: [['tasks done', activity.filter((a) => a.kind === 'task').length], ['room sessions', sessions.length], ['points', points + 70]],
         btn: `Start a ${next}-day sprint`, onBtn: () => { startChallenge(next) },
       })
@@ -609,7 +600,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <Ctx.Provider value={{ loading, goals, activeGoals, achievedGoals, finishGoal, reopenGoal, reachMilestone, unreachMilestone, pickMilestone, addMilestone, taskCount, somedayGoals, activeCount, goalsFull, tasks, todayTasks, laterTasks, swapTask, notToday, moveToToday, fillOne, activity, sessions, challenge, challengeDays, points, streak, badges, awardBadge, checkBadges, week, goalGains, addTask, toggleTask, editTask, deleteTask, saveGoal, parkGoal, startGoal, deleteGoal, logWin, startChallenge, saveRoomSession, reload }}>
+    <Ctx.Provider value={{ loading, goals, activeGoals, achievedGoals, finishGoal, reopenGoal, reachMilestone, unreachMilestone, pickMilestone, addMilestone, taskCount, somedayGoals, activeCount, goalsFull, tasks, todayTasks, laterTasks, swapTask, notToday, moveToToday, fillOne, activity, sessions, challenge, challengeDays, points, streak, badges, awardBadge, checkBadges, week, goalSteps, colourOf, addTask, toggleTask, editTask, deleteTask, saveGoal, parkGoal, startGoal, deleteGoal, logWin, startChallenge, saveRoomSession, reload }}>
       {children}
     </Ctx.Provider>
   )

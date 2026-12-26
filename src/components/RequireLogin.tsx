@@ -8,14 +8,14 @@ export default function RequireLogin({ children, what }: { children: ReactNode; 
   if (!ready) return null
   if (user) return <>{children}</>
   return (
-    <main className="page" style={{ maxWidth: 560 }}>
-      <div className="card col" style={{ gap: 14, padding: 34, textAlign: 'center', alignItems: 'center' }}>
+    <main className="page">
+      <div className="card col sheet-page center">
         <span className="logo">M</span>
-        <h1 className="h" style={{ fontSize: 'var(--fs-xl)' }}>Log in to see your {what}</h1>
+        <h1 className="h title">Log in to see your {what}</h1>
         <div className="sub">Your goals, streaks and badges are saved to your account so they're there on your phone and your laptop.</div>
         <Link className="btno" style={{ width: '100%' }} to={`/login?mode=signup&next=${encodeURIComponent(loc.pathname)}`}>Create a free account</Link>
         <Link className="btnl" style={{ width: '100%' }} to={`/login?next=${encodeURIComponent(loc.pathname)}`}>I already have one</Link>
-        <Link to="/rooms" style={{ fontSize: 'var(--fs-sm)', fontWeight: 700 }}>Or join a co-working room as a guest</Link>
+        <Link to="/rooms" className="btn-link">Or join a co-working room as a guest</Link>
       </div>
     </main>
   )

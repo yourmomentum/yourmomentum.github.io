@@ -24,26 +24,26 @@ export function PhasePill({ phase, now }: { phase: Phase; now: number }) {
   return <span className="phase">{phase.kind === 'over' ? 'Finished' : 'Quiet'}</span>
 }
 
-export const Avatar = ({ name, me = false }: { name: string; me?: boolean }) => { const [bg, fg] = me ? ['#2A1D14', '#fff'] : colorFor(name); return <span className="avatar" style={{ background: bg, color: fg }}>{me ? 'You' : initial(name)}</span> }
+export const Avatar = ({ name, me = false }: { name: string; me?: boolean }) => { const look = me ? { background: 'var(--ink)', color: '#fff' } : { background: colorFor(name) }; return <span className="avatar" style={look}>{me ? 'You' : initial(name)}</span> }
 
 export const Faces = ({ names }: { names: string[] }) => <span className="faces" aria-hidden="true">{names.slice(0, 4).map((n, i) => <Avatar key={i} name={n} />)}</span>
 
 /** The shared clock with everyone sat around it. */
-export function RoomStage({ kind, label, secs, total, foot, others, done = false }: { done?: boolean; kind: 'focus' | 'break'; label: string; secs: number; total: number; foot: ReactNode; others: { key: string; name: string }[] }) {
+export function RoomStage({ kind, label, secs, total, foot, others, colour, done = false }: { done?: boolean; colour: string; kind: 'focus' | 'break'; label: string; secs: number; total: number; foot: ReactNode; others: { key: string; name: string }[] }) {
   const mm = Math.floor(secs / 60), ss = secs % 60, r = 84, c = 2 * Math.PI * r
   const seats = [{ key: 'me', name: 'You' }, ...others.slice(0, others.length > 5 ? 4 : 5)]
   const more = others.length > 5 ? others.length - 4 : 0
   const seat = (p: { key: string; name: string }) => <div key={p.key} className="seat"><Avatar name={p.name} me={p.key === 'me'} />{p.key !== 'me' && <span>{p.name}</span>}</div>
   return (
-    <div className={`room-stage ${kind}`}>
+    <div className={`room-stage ${kind}`} style={{ background: colour }}>
       <div className="seats">{seats.filter((_, i) => i % 2 === 0).map(seat)}</div>
       <div className="timer-ring" role={done ? undefined : 'timer'} aria-label={done ? undefined : `${label}: ${mm} minutes ${ss} seconds left`}>
         <svg viewBox="0 0 186 186" aria-hidden="true"><circle cx="93" cy="93" r={r} /><circle className="left" cx="93" cy="93" r={r} strokeDasharray={`${c * Math.max(0, Math.min(1, done ? 1 : secs / total))} ${c}`} /></svg>
-        <div className="eyebrow">{label}</div>
+        <div className="s strong">{label}</div>
         <div className="time">{done ? 'Done' : `${mm}:${String(ss).padStart(2, '0')}`}</div>
         <div className="foot">{foot}</div>
       </div>
-      <div className="seats">{seats.filter((_, i) => i % 2 === 1).map(seat)}{more > 0 && <div className="seat"><span className="avatar" style={{ background: 'rgba(255,255,255,.25)', color: '#fff' }}>+{more}</span></div>}</div>
+      <div className="seats">{seats.filter((_, i) => i % 2 === 1).map(seat)}{more > 0 && <div className="seat"><span className="avatar" style={{ background: '#fff' }}>+{more}</span></div>}</div>
     </div>
   )
 }

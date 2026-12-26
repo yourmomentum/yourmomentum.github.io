@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import { PALETTE } from './colours'
 
 export const clientId = (() => {
   let id = sessionStorage.getItem('ym.cid')
@@ -8,8 +9,7 @@ export const clientId = (() => {
   return id
 })()
 
-export const AV_COLORS: [string, string][] = [['#FFE3C7', '#8F3712'], ['#FFD27A', '#5A3A08'], ['#F6B37E', '#5A2A0E'], ['#FCE2C8', '#8F3712'], ['#E9A06D', '#3D1A05'], ['#F6C9A6', '#5A2A0E']]
-export const colorFor = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AV_COLORS[h % AV_COLORS.length] }
+export const colorFor = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PALETTE[h % PALETTE.length].light }
 export const initial = (n: string) => (n.trim()[0] || '?').toUpperCase()
 
 /* ---------- Lobby: who is in which room (one shared channel) ---------- */

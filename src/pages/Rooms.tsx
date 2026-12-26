@@ -9,6 +9,7 @@ import { elapsed, fetchClocks, minsLeft, phaseOf, serverNow, type Clock } from '
 import { fmtWhen } from '../lib/dates'
 import { Calendar, Link as LinkIcon } from '../components/Icons'
 import { Faces, PhasePill, RoundBar } from '../components/RoomBits'
+import { roomColour } from '../lib/colours'
 import ScheduleSheet from '../components/ScheduleSheet'
 
 export default function Rooms() {
@@ -47,50 +48,49 @@ export default function Rooms() {
   return (
     <main className="page">
       <div className="page-head">
-        <div><h1 className="h">Co-working</h1><div className="sub" style={{ fontSize: 'var(--fs-md)' }}>Four rooms, one shared clock in each. Text only, no cameras, ever.</div></div>
-        <button className="btno round" onClick={() => setSheet(true)}>+ Schedule a session</button>
+        <div><h1 className="h">Co-working</h1><div className="sub lead">Four rooms, one shared clock in each. Text only, no cameras, ever.</div></div>
+        <button className="btnl" onClick={() => setSheet(true)}>Schedule a session</button>
       </div>
-      <div className="eyebrow">Open rooms</div>
       <div className="grid-cards rooms">
         {rooms.map((r) => {
           const p = phaseOf(clocks[r.slug] ?? null, now), n = counts[r.slug] || 0, left = minsLeft(p, now)
           const quiet = p.kind === 'quiet'
           return (
-            <article key={r.slug} className="card col" style={{ gap: 14 }}>
-              <div className="row between wrap"><h2 className="h" style={{ fontSize: 'var(--fs-lg)' }}>{r.name}</h2><PhasePill phase={p} now={now} /></div>
-              <div className="sub">{r.description}</div>
+            <article key={r.slug} className="room-card" style={{ background: roomColour(r.focus).light }}>
+              <div className="row between wrap"><h2 className="h">{r.name}</h2><PhasePill phase={p} now={now} /></div>
+              <div className="s">{r.description}</div>
               <RoundBar focus={r.focus} brk={r.brk} done={elapsed(r, p, now)} />
-              {quiet ? <div className="sub">Nobody here yet. First one in starts the clock.</div>
-                : <div className="row" style={{ minHeight: 36 }}><Faces names={people[r.slug] || []} /><span className="sub">{p.kind === 'break' ? `Next round in ${left} min` : n ? `${n} focusing` : 'Round in progress'}</span></div>}
+              {quiet ? <div className="s">Nobody here yet. First one in starts the clock.</div>
+                : <div className="row" style={{ minHeight: 36 }}><Faces names={people[r.slug] || []} /><span className="s">{p.kind === 'break' ? `Next round in ${left} min` : n ? `${n} focusing` : 'Round in progress'}</span></div>}
               <div className="row" style={{ marginTop: 'auto' }}>
-                <Link className={`${quiet ? 'btnl' : 'btno'} grow`} to={`/rooms/${r.slug}`}>{quiet ? 'Start a round' : p.kind === 'break' ? 'Join the next round' : `Join for ${left} min`}</Link>
-                <button className="btnl plain" onClick={() => copy(`r/${r.slug}`)} aria-label={`Copy invite link for ${r.name}`} title="Copy invite link"><LinkIcon /></button>
+                <Link className="btno grow" to={`/rooms/${r.slug}`}>{quiet ? 'Start a round' : p.kind === 'break' ? 'Join the next round' : `Join for ${left} min`}</Link>
+                <button className="icon-btn white" onClick={() => copy(`r/${r.slug}`)} aria-label={`Copy invite link for ${r.name}`} title="Copy invite link"><LinkIcon /></button>
               </div>
             </article>
           )
         })}
       </div>
-      <div className="eyebrow">Scheduled</div>
-      <div className="card" style={{ padding: '4px 18px' }}>
-        {sched.length === 0 && <div className="empty">No sessions scheduled yet. Host one and invite a friend.</div>}
+      <section>
+        <h2 className="h" style={{ paddingBottom: 10 }}>Scheduled</h2>
+        {sched.length === 0 && <div className="sub">No sessions scheduled yet. Host one and invite a friend.</div>}
         {sched.map((s) => {
           const live = sessionLive(s)
           return (
-            <div key={s.id} className="row wrap between" style={{ padding: '12px 0', borderBottom: '1px solid #F3E6D9' }}>
-              <div style={{ minWidth: 200 }}>
-                <div style={{ fontSize: 'var(--fs-md)', fontWeight: 700 }}>{s.title} {live && <span className="live-dot" style={{ marginLeft: 6 }}>{counts[`s-${s.slug}`] || 0} live</span>}</div>
-                <div className="sub" style={{ fontSize: 'var(--fs-sm)' }}>{fmtWhen(s.starts_at)} · {lengthText(s.duration_min)} · {s.visibility === 'public' ? 'Public' : 'Invite only'} · {s.going} going{s.host_name ? ` · hosted by ${s.is_host ? 'you' : s.host_name}` : ''}</div>
+            <div key={s.id} className="log wrap" style={{ padding: '12px 0' }}>
+              <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                <div style={{ overflowWrap: 'anywhere' }}><b>{s.title}</b> {live && <span className="live-dot" style={{ marginLeft: 6 }}>{counts[`s-${s.slug}`] ? `${counts[`s-${s.slug}`]} live` : 'Live now'}</span>}</div>
+                <div className="sub">{fmtWhen(s.starts_at)}, {lengthText(s.duration_min)}. {s.visibility === 'public' ? 'Public' : 'Invite only'}, {s.going} going{s.host_name ? `, hosted by ${s.is_host ? 'you' : s.host_name}` : ''}</div>
               </div>
-              <div className="row wrap" style={{ gap: 6 }}>
-                {live && <Link className="pill dark" to={`/rooms/s-${s.slug}`}>Join now</Link>}
-                <button className={`pill ${s.am_going ? 'on' : ''}`} onClick={() => rsvp(s)}>{s.am_going ? 'Going ✓' : 'I\u2019m going'}</button>
-                <button className="pill" onClick={() => downloadIcs(s)} aria-label={`Add ${s.title} to calendar`}><Calendar /> <span className="hide-sm">Calendar</span></button>
-                <button className="pill" onClick={() => copy(`s/${s.slug}`)} aria-label={`Copy invite link for ${s.title}`}><LinkIcon /> <span className="hide-sm">Invite</span></button>
+              <div className="row wrap" style={{ gap: 8 }}>
+                {live && <Link className="btno" to={`/rooms/s-${s.slug}`}>Join now</Link>}
+                <button className={s.am_going ? 'btno' : 'btnl'} aria-pressed={s.am_going} onClick={() => rsvp(s)}>{s.am_going ? 'Going' : 'I\u2019m going'}</button>
+                <button className="icon-btn soft" title="Add to calendar" onClick={() => downloadIcs(s)} aria-label={`Add ${s.title} to calendar`}><Calendar /></button>
+                <button className="icon-btn soft" title="Copy invite link" onClick={() => copy(`s/${s.slug}`)} aria-label={`Copy invite link for ${s.title}`}><LinkIcon /></button>
               </div>
             </div>
           )
         })}
-      </div>
+      </section>
       {sheet && <ScheduleSheet onClose={() => setSheet(false)} onCreated={loadSched} />}
     </main>
   )

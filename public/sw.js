@@ -1,6 +1,6 @@
 // Minimal service worker: makes the app installable and keeps the shell available offline.
 // Pages are always revalidated with the server so new releases show up straight away.
-const CACHE = 'ym-v2'
+const CACHE = 'ym-v3'
 self.addEventListener('install', () => { self.skipWaiting() })
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())) })
 self.addEventListener('fetch', (e) => {
