@@ -1,7 +1,9 @@
 // The badge collection. Totals come from the badge_stats database function; badges earned are kept in the earned_badges table.
+import { BLUE, LILAC, MINT, PINK, YELLOW, type Colour } from './colours'
+
 export type BadgeStats = Record<'tasks' | 'top_days' | 'bonus' | 'slices' | 'points' | 'days' | 'longest_gap' | 'challenges' | 'long_challenges' | 'goal_pct' | 'goals_done' | 'strong_areas' | 'someday' | 'sessions' | 'room_mins' | 'honest' | 'hosted', number>
 type FamilyId = 'wins' | 'showing' | 'goals' | 'together' | 'kind'
-export type Family = { id: FamilyId; name: string; desc: string; shape: string; dark: string; light: string; pale: string }
+export type Family = { id: FamilyId; name: string; desc: string; shape: string; colour: Colour }
 // stat: the total that earns it. Without one, the app awards it at the moment it happens.
 // targets: what each level takes, so there is always a next one. Quick badges have just the one. {n} in desc is the target.
 // unit: set when it's worth showing progress towards it.
@@ -11,11 +13,11 @@ export type Level = { desc: string; earnedAt: string | null; status: string }
 export type Badge = { key: string; family: Family; name: string; desc: string; icon: string; on: boolean; level: number; levels: Level[]; earnedAt: string | null; pct: number | null; status: string; left: string }
 
 export const FAMILIES: Family[] = [
-  { id: 'wins', name: 'Small wins', desc: 'One tick at a time.', dark: '#C24E18', light: '#E2752F', pale: '#FDEBDD', shape: 'M50 5a45 45 0 1 0 0 90 45 45 0 0 0 0-90z' },
-  { id: 'showing', name: 'Showing up', desc: 'Every day counts, even with gaps between.', dark: '#A8332A', light: '#D9564A', pale: '#FBE4E0', shape: 'M50.0 8.0A11.3 11.3 0 0 1 71.0 13.6A11.3 11.3 0 0 1 86.4 29.0A11.3 11.3 0 0 1 92.0 50.0A11.3 11.3 0 0 1 86.4 71.0A11.3 11.3 0 0 1 71.0 86.4A11.3 11.3 0 0 1 50.0 92.0A11.3 11.3 0 0 1 29.0 86.4A11.3 11.3 0 0 1 13.6 71.0A11.3 11.3 0 0 1 8.0 50.0A11.3 11.3 0 0 1 13.6 29.0A11.3 11.3 0 0 1 29.0 13.6A11.3 11.3 0 0 1 50.0 8.0z' },
-  { id: 'goals', name: 'Goals moving', desc: 'For the big things you’re working towards.', dark: '#6B2F4E', light: '#94507A', pale: '#F5E6EE', shape: 'M42.0 8.6Q50.0 4.0 58.0 8.6L81.9 22.4Q89.8 27.0 89.8 36.2L89.8 63.8Q89.8 73.0 81.9 77.6L58.0 91.4Q50.0 96.0 42.0 91.4L18.1 77.6Q10.2 73.0 10.2 63.8L10.2 36.2Q10.2 27.0 18.1 22.4z' },
-  { id: 'together', name: 'Better together', desc: 'For time spent in co-working rooms.', dark: '#27607F', light: '#4585A6', pale: '#E2EFF5', shape: 'M30 7h40a23 23 0 0 1 23 23v40a23 23 0 0 1-23 23H30A23 23 0 0 1 7 70V30A23 23 0 0 1 30 7z' },
-  { id: 'kind', name: 'Kind to yourself', desc: 'Because rest and honesty are part of it.', dark: '#1E6B45', light: '#3E9468', pale: '#DDF3E6', shape: 'M50.0 17.0A17.2 17.2 0 0 1 78.6 33.5A17.2 17.2 0 0 1 78.6 66.5A17.2 17.2 0 0 1 50.0 83.0A17.2 17.2 0 0 1 21.4 66.5A17.2 17.2 0 0 1 21.4 33.5A17.2 17.2 0 0 1 50.0 17.0z' },
+  { id: 'wins', name: 'Small wins', desc: 'One tick at a time.', colour: YELLOW, shape: 'M50 5a45 45 0 1 0 0 90 45 45 0 0 0 0-90z' },
+  { id: 'showing', name: 'Showing up', desc: 'Every day counts, even with gaps between.', colour: PINK, shape: 'M50.0 8.0A11.3 11.3 0 0 1 71.0 13.6A11.3 11.3 0 0 1 86.4 29.0A11.3 11.3 0 0 1 92.0 50.0A11.3 11.3 0 0 1 86.4 71.0A11.3 11.3 0 0 1 71.0 86.4A11.3 11.3 0 0 1 50.0 92.0A11.3 11.3 0 0 1 29.0 86.4A11.3 11.3 0 0 1 13.6 71.0A11.3 11.3 0 0 1 8.0 50.0A11.3 11.3 0 0 1 13.6 29.0A11.3 11.3 0 0 1 29.0 13.6A11.3 11.3 0 0 1 50.0 8.0z' },
+  { id: 'goals', name: 'Goals moving', desc: 'For the big things you’re working towards.', colour: LILAC, shape: 'M42.0 8.6Q50.0 4.0 58.0 8.6L81.9 22.4Q89.8 27.0 89.8 36.2L89.8 63.8Q89.8 73.0 81.9 77.6L58.0 91.4Q50.0 96.0 42.0 91.4L18.1 77.6Q10.2 73.0 10.2 63.8L10.2 36.2Q10.2 27.0 18.1 22.4z' },
+  { id: 'together', name: 'Better together', desc: 'For time spent in co-working rooms.', colour: BLUE, shape: 'M30 7h40a23 23 0 0 1 23 23v40a23 23 0 0 1-23 23H30A23 23 0 0 1 7 70V30A23 23 0 0 1 30 7z' },
+  { id: 'kind', name: 'Kind to yourself', desc: 'Because rest and honesty are part of it.', colour: MINT, shape: 'M50.0 17.0A17.2 17.2 0 0 1 78.6 33.5A17.2 17.2 0 0 1 78.6 66.5A17.2 17.2 0 0 1 50.0 83.0A17.2 17.2 0 0 1 21.4 66.5A17.2 17.2 0 0 1 21.4 33.5A17.2 17.2 0 0 1 50.0 17.0z' },
 ]
 
 const DEFS: Def[] = [
@@ -80,7 +82,7 @@ export function buildBadges(stats: BadgeStats | null, earned: Record<string, str
       desc: text(Math.max(0, level - 1)),
       left: next === undefined ? '' : unit ? toGo(next - now, unit) : text(level),
       pct: unit && next !== undefined ? Math.round((now / next) * 100) : null,
-      status: level > 1 ? `Level ${level} · ${shortDate(earnedAt!)}` : levels[0].status,
+      status: level > 1 ? `Level ${level}, ${shortDate(earnedAt!)}` : levels[0].status,
     }
   })
 }

@@ -4,6 +4,8 @@ import { currentOf, isOver, milestonesOf, monthName, nextIdeas, openMonth, reach
 import { useHoldCelebrations, useUi } from '../lib/ui'
 import { Check, Chevron } from './Icons'
 import Modal from './Modal'
+import { Figure, Flag, stepsText, StopBar, Trail } from './ProgressTrail'
+import { useOnList } from './Slices'
 
 /** smaller: the month ended first, so pick something that fits. next: choose the month's milestone, from the list or a new one. */
 export type Pick = 'smaller' | 'next'
@@ -11,6 +13,10 @@ export type Pick = 'smaller' | 'next'
 /** A goal in the Monthly tab: one milestone, with this week's focus inside it. */
 export function MilestoneCard({ goal: g, onPick, onList, children }: { goal: Goal; onPick: (p: Pick) => void; onList: () => void; children: ReactNode }) {
   const d = useData()
+  const isOn = useOnList()
+  const { light, deep } = d.colourOf(g.id)
+  const steps = g.steps.filter(Boolean)
+  const nextStep = steps.find((s) => !isOn(g, s)) ?? (steps.length ? 'all your slices are on your list.' : 'tap Edit to add a small step.')
   const [busy, setBusy] = useState(false)
   const ms = milestonesOf(g), cur = currentOf(ms), done = reachedOf(ms), over = isOver(cur)
   const last = done[done.length - 1], open = openMonth(ms), left = waitingOf(ms).length
@@ -18,28 +24,30 @@ export function MilestoneCard({ goal: g, onPick, onList, children }: { goal: Goa
   const tasks = over ? d.tasks.filter((t) => t.goal_id === g.id && t.done_at && inMonth(t.done_at, cur!.month)).length : 0
 
   return (
-    <article className="card col" style={{ gap: 14 }}>
+    <article className="card col">
       <div>
-        <div className="row between" style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, color: '#6E6054' }}><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{g.title}</span><span style={{ fontWeight: 800, color: '#B9481A' }}>{g.pct}%</span></div>
-        <div className="bar" style={{ height: 7, marginTop: 8 }} role="progressbar" aria-valuenow={g.pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${g.title} progress`}><div style={{ width: `${Math.max(g.pct, 3)}%` }} /></div>
+        <div className="row between"><h3 className="h" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{g.title}</h3>{(ms.length > 0 || g.pct > 0) && <b>{g.pct}%</b>}</div>
+        <div className="sub" style={{ margin: '1px 0 8px' }}>{g.area}, {stepsText(d.goalSteps[g.id] ?? 0)}</div>
+        <StopBar goal={g} colour={deep} />
       </div>
-      <div className="milestone-box">
-        <div className="eyebrow">{over ? `How did ${monthName(cur!.month)} go?` : `${monthName(cur?.month ?? open)} milestone`}</div>
+      <div className="milestone-box" style={{ background: light }}>
+        <div className="s strong">{over ? `How did ${monthName(cur!.month)} go?` : `${monthName(cur?.month ?? open)} milestone`}</div>
         <h2 className="h">{cur?.title ?? 'Not chosen yet'}</h2>
         <p>{over ? (tasks ? `${tasks} ${tasks === 1 ? 'task' : 'tasks'} done in ${monthName(cur!.month)}. ${tasks === 1 ? 'It counts.' : 'They all count.'}` : 'If it was too big, a smaller step keeps you moving.')
           : cur ? <><b>This week:</b> {g.week_focus || 'not set yet. Tap Edit.'}</>
           : left ? 'Pick one from your list, whenever you’re ready.' : 'One small step you could finish in a month.'}</p>
+        <p style={{ marginTop: 4 }}><b>Next:</b> {nextStep}</p>
       </div>
       {over ? (<>
-        <button className="btnl btn-done" disabled={busy} onClick={reached}><Check size={16} color="currentColor" />I reached it</button>
+        <button className="btn-done" style={{ borderColor: deep }} disabled={busy} onClick={reached}><Check size={16} color="currentColor" />I reached it</button>
         <button className="btno" onClick={() => onPick('smaller')}>Make it smaller for {monthName(open)}</button>
       </>) : (<>
         {children}
-        {cur ? <button className="btnl btn-done" disabled={busy} aria-label={`Milestone reached: ${cur.title}`} onClick={reached}><Check size={16} color="currentColor" />Milestone reached</button>
+        {cur ? <button className="btn-done" style={{ borderColor: deep }} disabled={busy} aria-label={`Milestone reached: ${cur.title}`} onClick={reached}><Check size={16} color="currentColor" />Milestone reached</button>
           : <button className="btno" onClick={() => onPick('next')}>Choose a milestone</button>}
       </>)}
       <button className="milestone-row" aria-haspopup="dialog" onClick={onList}>
-        {last ? <><Check size={18} color="#1E7A4D" /><b>{monthName(last.month)}: {last.title}</b><span>{done.length} of {ms.length}</span></> : <><b>Mini milestones</b><span>{left ? `${left} more` : 'Add some'}</span></>}
+        {last ? <><Check size={17} /><b>{monthName(last.month)}: {last.title}</b><span>{done.length} of {ms.length}</span></> : <><b>Mini milestones</b><span>{left ? `${left} more` : 'Add some'}</span></>}
         <Chevron />
       </button>
     </article>
@@ -52,6 +60,7 @@ const inMonth = (iso: string, m: string) => { const x = new Date(iso); return x.
 export function MilestoneList({ goal: g, onClose, onChoose, onSmaller }: { goal: Goal; onClose: () => void; onChoose: () => void; onSmaller: () => void }) {
   const d = useData()
   const { say } = useUi()
+  const { light, deep } = d.colourOf(g.id)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const ms = milestonesOf(g), cur = currentOf(ms), over = isOver(cur), open = cur && !over ? cur.month : openMonth(ms)
@@ -64,30 +73,32 @@ export function MilestoneList({ goal: g, onClose, onChoose, onSmaller }: { goal:
   const outside = () => { if (text.trim()) say('Your milestone is still here. Add it or close to leave.'); else onClose() }
   return (
     <Modal label={`Mini milestones for ${g.title}`} onClose={onClose} onOutside={outside} head={<>
-      <div className="sub" style={{ fontWeight: 700 }}>Mini milestones</div>
-      <h2 className="h" style={{ fontSize: 'var(--fs-xl)', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{g.title}</h2>
+      <div className="sub">Mini milestones</div>
+      <h2 className="h title">{g.title}</h2>
     </>}>
+      <div className="panel col" style={{ gap: 10, background: light }}><Figure goal={g} /><Trail goal={g} /></div>
       <ul className="milestones">
         {[...(cur ? [cur] : []), ...waitingOf(ms)].map((m) => (
-          <li key={m.title} className={m === cur ? 'now' : ''}>
-            <button className="tick" disabled={busy} aria-label={`Tick off: ${m.title}`} onClick={() => tick(m)}><i /></button>
+          <li key={m.title} className={m === cur ? 'now' : ''} style={m === cur ? { background: light } : undefined}>
+            <button className="tick" disabled={busy} aria-label={`Tick off: ${m.title}`} onClick={() => tick(m)}><i style={{ borderColor: m === cur ? undefined : deep }} /></button>
             <div>{m === cur && <span>{over ? `How did ${monthName(m.month)} go?` : `${name(m.month)}’s milestone`}</span>}<b>{m.title}</b></div>
-            {m === cur ? over && <button className="pill" onClick={onSmaller}>Make it smaller</button>
-              : !over && <button className="pill" disabled={busy} aria-label={`Pick for ${monthName(open)}: ${m.title}`} onClick={() => run(() => d.pickMilestone(g.id, m.title))}>Pick for {monthName(open)}</button>}
+            {m === cur ? over && <button className="btnw" onClick={onSmaller}>Make it smaller</button>
+              : !over && <button className="btnl" disabled={busy} aria-label={`Pick for ${monthName(open)}: ${m.title}`} onClick={() => run(() => d.pickMilestone(g.id, m.title))}>Pick for {monthName(open)}</button>}
           </li>
         ))}
         {reachedOf(ms).reverse().map((m) => (
           <li key={`${m.title}-${m.reached_at}`}>
-            <button className="tick" disabled={busy} aria-label={`Untick: ${m.title}`} onClick={() => run(() => d.unreachMilestone(g.id, m))}><i className="done"><Check size={14} color="#1E7A4D" /></i></button>
+            <button className="tick" disabled={busy} aria-label={`Untick: ${m.title}`} onClick={() => run(() => d.unreachMilestone(g.id, m))}><i style={{ borderColor: deep, background: light }}><Check size={13} /></i></button>
             <div><span>Reached in {name(m.month)}</span><b>{m.title}</b></div>
           </li>
         ))}
+        <li><span className="tick" style={{ color: deep }}><Flag /></span><div><b>{g.title}</b><span>The last stop, when you mark the goal complete</span></div></li>
       </ul>
       <div className="row">
         <input aria-label="Add a mini milestone" className="field" value={text} maxLength={200} placeholder="Add a mini milestone" onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && !busy) add() }} />
         <button className="btnl" disabled={busy || !text.trim()} onClick={add}>Add</button>
       </div>
-      <div className="sub">Reached one early? Tick it off and it counts for {monthName(thisMonth())}. To reword or remove one, use Edit on the goal.</div>
+      <div className="sub">Reached one early? Tick it off and it counts for {monthName(thisMonth())}. Adding more never moves you back. To reword or remove one, use Edit on the goal.</div>
     </Modal>
   )
 }
@@ -116,7 +127,7 @@ export function MilestonePicker({ goal: g, pick, onClose }: { goal: Goal; pick: 
   const outside = () => { if (typed && own.trim()) say('Your milestone is still here. Save it or close to leave.'); else onClose() }
   return (
     <Modal label={smaller ? 'Make it smaller' : `Choose ${monthName(month)}’s milestone`} onClose={onClose} onOutside={outside}
-      head={<h2 className="h" style={{ fontSize: 'var(--fs-xl)', lineHeight: 1.15 }}>{smaller ? `What would fit in ${monthName(month)}?` : `${monthName(month)}’s milestone`}</h2>}>
+      head={<h2 className="h title">{smaller ? `What would fit in ${monthName(month)}?` : `${monthName(month)}’s milestone`}</h2>}>
       <div className="sub">{smaller ? <>{monthName(cur.month)} was “{cur.title}”. {ideas.length ? 'Pick a smaller step, or write your own.' : 'What’s a smaller step?'} The bigger one stays on your list.</> : waiting.length ? 'Pick one from your list, or add a new one.' : 'Keep it small enough to finish in one month.'}</div>
       {ideas.length > 0 && <div className="col" style={{ gap: 10 }}>
         {ideas.map((x) => { const on = !own.trim() && choice === x; return <button key={x} type="button" className={`idea ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => { setChoice(x); setOwn('') }}>{x}</button> })}

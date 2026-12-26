@@ -12,7 +12,7 @@ export const fmtTime = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}
 export function fmtWhen(iso: string) {
   const d = new Date(iso), now = new Date()
   const t = ymd(d) === ymd(now) ? 'Today' : ymd(d) === ymd(addDays(now, 1)) ? 'Tomorrow' : ymd(d) === ymd(addDays(now, -1)) ? 'Yesterday' : `${DOW3[d.getDay()]} ${d.getDate()} ${MON3[d.getMonth()]}`
-  return `${t} · ${fmtTime(d)}`
+  return `${t}, ${fmtTime(d)}`
 }
 export function greetingWord() { const h = new Date().getHours(); return h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening' }
 /** How long something took, in the largest unit that still says something: "5 days", "6 weeks", "10 months". */

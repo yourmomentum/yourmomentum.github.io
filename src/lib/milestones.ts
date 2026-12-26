@@ -3,8 +3,8 @@ import { suggestPlan } from './suggest'
 
 /** One stop on the way to a goal. A goal has a single list of them, and at most one is picked for a month at a time.
  *  month is "YYYY-MM" for the picked one and for those reached (the month it counts for), and '' while it just waits on the list.
- *  extra: reached without being the picked one. */
-export type Milestone = { month: string; title: string; reached_at: string | null; extra?: boolean }
+ *  extra: reached without being the picked one. gain: how far reaching it moved the goal, taken back if it is unticked. */
+export type Milestone = { month: string; title: string; reached_at: string | null; extra?: boolean; gain?: number }
 export type Row = { title: string; picked: boolean; was?: string } // a line in the goal form; was is its title before editing
 type HasMilestones = { milestones?: Milestone[]; month_focus: string; someday?: boolean }
 

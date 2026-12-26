@@ -17,7 +17,7 @@ export default function Modal({ label, head, onClose, onOutside = onClose, child
   const backdrop = useBackdrop(onOutside)
   return (
     <div className="overlay sheet" {...backdrop}>
-      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="card modal" style={{ gap: 14, outline: 'none' }}>
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label} className="card modal" style={{ outline: 'none' }}>
         <div className="row between" style={{ alignItems: 'flex-start' }}>
           <div style={{ minWidth: 0 }}>{head}</div>
           <button className="close-btn" onClick={onClose} aria-label="Close"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
