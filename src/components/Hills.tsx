@@ -117,7 +117,7 @@ export default function Hills({ goals: all, onOpen }: { goals: Goal[]; onOpen: (
         </svg>
         {on && <Tip dot={on} W={W} big={big} colour={colourOf(on.goal.id).light} go={(k) => setTip({ id: on.goal.id, k })} />}
         <div className="scene-head" style={on && (!big || on.x < 460) ? { visibility: 'hidden' } : undefined}><h2>{steps} {steps === 1 ? 'step' : 'steps'} forward this week</h2><p className="s">{DONE[done]}</p></div>
-        {big && <div className="names" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>{goals.map((g) => <button key={g.id} onClick={() => onOpen(g)}><b>{g.title}</b><span className="s">{g.pct || stopCount(g) > 1 ? `${g.pct}%, ` : ''}{stepsText(goalSteps[g.id] ?? 0)}</span></button>)}</div>}
+        {big && <div className="names" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>{goals.map((g) => <button key={g.id} title={g.title} onClick={() => onOpen(g)}><b>{g.title}</b><span className="s">{g.pct || stopCount(g) > 1 ? `${g.pct}%, ` : ''}{stepsText(goalSteps[g.id] ?? 0)}</span></button>)}</div>}
       </section>
       {!big && (
         <ul className="plain">
@@ -141,7 +141,7 @@ function Tip({ dot: { goal, k, x }, W, big, colour, go }: { dot: Dot; W: number;
   return (
     <div className="tip" role="status" style={place}>
       {!big && <button className="tip-go" style={{ transform: 'scaleX(-1)' }} aria-label="Previous stop" disabled={k === 0} onClick={() => go(k - 1)}><Chevron size={16} /></button>}
-      <div className="grow"><span className="s"><i style={{ background: colour }} />{m ? goal.title : 'Goal'}</span><b>{m ? m.title : goal.title}</b><span className="s">{status(goal, m)}</span></div>
+      <div className="grow"><span className="s tip-goal"><i style={{ background: colour }} />{m ? goal.title : 'Goal'}</span><b>{m ? m.title : goal.title}</b><span className="s">{status(goal, m)}</span></div>
       {!big && <button className="tip-go" aria-label="Next stop" disabled={k >= list.length} onClick={() => go(k + 1)}><Chevron size={16} /></button>}
     </div>
   )
